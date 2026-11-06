@@ -291,7 +291,7 @@ PanelWindow {
                                     id: tab
                                     required property var modelData
                                     readonly property bool selected: Ui.panelTab === modelData.id
-                                    implicitWidth: tabLabel.implicitWidth + count.implicitWidth + 6
+                                    implicitWidth: tabLabel.implicitWidth + (count.visible ? count.implicitWidth + 6 : 0)
                                     implicitHeight: 28
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
