@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import QtMultimedia
 import Quickshell
 import Quickshell.Io
 
@@ -12,9 +13,16 @@ Singleton {
     property var chats: []
     property string current: ""
     property var messages: []
+    property int limit: 60
+    property bool loadingOlder: false
+    property var media: ({})
     property string error: ""
+    property string playing: ""
+    property string pendingPlay: ""
+    readonly property real playPosition: player.duration > 0 ? player.position / player.duration : 0
     readonly property var currentChat: chats.find(c => c.jid === current) ?? null
-    readonly property int unread: chats.reduce((n, c) => n + (c.unread > 0 ? 1 : 0), 0)
+    readonly property int unread: chats.reduce((n, c) => n + (c.unread > 0 && !c.muted ? 1 : 0), 0)
+    readonly property bool viewing: Ui.panelScreen !== "" && Ui.panelTab === "whatsapp"
 
     function request(obj) {
         if (socket.connected) {
@@ -23,11 +31,27 @@ Singleton {
         }
     }
     function open(jid) {
+        if (current !== jid) {
+            messages = [];
+            limit = 60;
+        }
         current = jid;
-        messages = [];
         request({
             t: "open",
-            jid: jid
+            jid: jid,
+            limit: limit,
+            read: true
+        });
+    }
+    function loadOlder() {
+        if (!current || loadingOlder)
+            return;
+        loadingOlder = true;
+        limit += 60;
+        request({
+            t: "open",
+            jid: current,
+            limit: limit
         });
     }
     function close() {
@@ -42,10 +66,64 @@ Singleton {
                 text: text
             });
     }
-    function logout() {
+    function relink() {
         request({
-            t: "logout"
+            t: "relink"
         });
+    }
+    function pathOf(m) {
+        return media[m.id] || m.path || "";
+    }
+    function fetch(m) {
+        if (!pathOf(m) && media[m.id] !== "")
+            request({
+                t: "media",
+                jid: current,
+                id: m.id
+            });
+    }
+    function openMedia(m) {
+        const p = pathOf(m);
+        if (p)
+            Qt.openUrlExternally("file://" + p);
+        else {
+            pendingOpen = m.id;
+            fetch(m);
+        }
+    }
+    property string pendingOpen: ""
+    function toggleAudio(m) {
+        if (playing === m.id) {
+            if (player.playbackState === MediaPlayer.PlayingState)
+                player.pause();
+            else
+                player.play();
+            return;
+        }
+        const p = pathOf(m);
+        if (!p) {
+            pendingPlay = m.id;
+            fetch(m);
+            return;
+        }
+        playing = m.id;
+        player.source = "file://" + p;
+        player.play();
+    }
+    readonly property bool audioPaused: player.playbackState !== MediaPlayer.PlayingState
+
+    function notify(ev) {
+        const m = ev.message;
+        const label = ({
+                image: "📷 Foto",
+                video: "🎥 Vídeo",
+                audio: "🎤 Áudio",
+                sticker: "Figurinha",
+                document: "📄 " + (m.file || "Arquivo")
+            })[m.kind];
+        const text = [label, m.text].filter(s => s).join(" · ");
+        const summary = ev.group && m.sender ? `${m.sender} · ${ev.name}` : ev.name;
+        Quickshell.execDetached(["sh", "-c", 'a=$(notify-send -a WhatsApp -i "$1" -A default=Responder -- "$2" "$3"); [ "$a" = default ] && qs -c umbra ipc call whatsapp open "$4"', "sh", m.thumb || "com.ktechpit.whatsie", summary, text, ev.jid]);
     }
 
     function handle(line) {
@@ -60,18 +138,62 @@ Singleton {
             qr = ev.qr ? `file://${ev.qr}?${ev.nonce}` : "";
         } else if (ev.t === "chats")
             chats = ev.chats;
-        else if (ev.t === "messages" && ev.jid === current)
+        else if (ev.t === "messages" && ev.jid === current) {
             messages = ev.messages;
-        else if (ev.t === "message" && ev.jid === current) {
-            if (!messages.some(m => m.id === ev.message.id))
-                messages = [...messages, ev.message];
-            if (!ev.message.fromMe)
-                request({
-                    t: "open",
-                    jid: current
-                });
+            loadingOlder = false;
+        } else if (ev.t === "updated" && ev.jids.includes(current))
+            request({
+                t: "open",
+                jid: current,
+                limit: limit
+            });
+        else if (ev.t === "message") {
+            const m = ev.message;
+            const here = ev.jid === current && viewing;
+            if (ev.jid === current && !messages.some(x => x.id === m.id)) {
+                messages = [...messages, m];
+                if (here && !m.fromMe)
+                    request({
+                        t: "open",
+                        jid: current,
+                        limit: limit,
+                        read: true
+                    });
+            }
+            if (!m.fromMe && !ev.muted && !here && !Ui.dnd && Date.now() / 1000 - m.time < 120)
+                notify(ev);
+        } else if (ev.t === "media") {
+            media = Object.assign({}, media, {
+                [ev.id]: ev.path || ""
+            });
+            if (ev.path && pendingPlay === ev.id) {
+                pendingPlay = "";
+                playing = ev.id;
+                player.source = "file://" + ev.path;
+                player.play();
+            }
+            if (ev.path && pendingOpen === ev.id) {
+                pendingOpen = "";
+                Qt.openUrlExternally("file://" + ev.path);
+            }
         } else if (ev.t === "error")
             error = ev.error;
+    }
+
+    MediaPlayer {
+        id: player
+        audioOutput: AudioOutput {}
+        onPlaybackStateChanged: if (playbackState === MediaPlayer.StoppedState)
+            root.playing = ""
+    }
+
+    IpcHandler {
+        target: "whatsapp"
+        function open(jid: string): void {
+            Ui.panelTab = "whatsapp";
+            Ui.openPanel(Ui.focusedScreen?.name ?? "", true);
+            root.open(jid);
+        }
     }
 
     Process {
@@ -97,7 +219,6 @@ Singleton {
             root.state = "offline"
     }
     Timer {
-        id: reconnect
         interval: 1500
         repeat: true
         running: !socket.connected

@@ -228,7 +228,6 @@ PanelWindow {
 
                     ColumnLayout {
                         id: side
-                        property string tab: "notifs"
 
                         Layout.alignment: Qt.AlignTop
                         Layout.fillWidth: true
@@ -264,13 +263,13 @@ PanelWindow {
                                 MouseArea {
                                     id: tab
                                     required property var modelData
-                                    readonly property bool selected: side.tab === modelData.id
+                                    readonly property bool selected: Ui.panelTab === modelData.id
                                     implicitWidth: tabLabel.implicitWidth + count.implicitWidth + 6
                                     implicitHeight: 28
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        side.tab = modelData.id;
+                                        Ui.panelTab = modelData.id;
                                         if (modelData.id === "whatsapp")
                                             Ui.panelPinned = true;
                                     }
@@ -305,7 +304,7 @@ PanelWindow {
                                 Layout.fillWidth: true
                             }
                             MouseArea {
-                                visible: side.tab === "notifs" && Notifs.history.length > 0
+                                visible: Ui.panelTab === "notifs" && Notifs.history.length > 0
                                 implicitWidth: clear.implicitWidth
                                 implicitHeight: 24
                                 hoverEnabled: true
@@ -322,7 +321,7 @@ PanelWindow {
                         }
 
                         ColumnLayout {
-                            visible: side.tab === "notifs"
+                            visible: Ui.panelTab === "notifs"
                             Layout.fillWidth: true
                             Layout.topMargin: 6
                             spacing: 8
@@ -351,19 +350,19 @@ PanelWindow {
                         }
 
                         TaskList {
-                            visible: side.tab === "tasks"
+                            visible: Ui.panelTab === "tasks"
                             Layout.fillWidth: true
                             Layout.topMargin: 6
                         }
 
                         WhatsAppView {
-                            visible: side.tab === "whatsapp"
+                            visible: Ui.panelTab === "whatsapp"
                             Layout.fillWidth: true
                             Layout.topMargin: 6
                         }
 
                         DockerList {
-                            visible: side.tab === "docker"
+                            visible: Ui.panelTab === "docker"
                             Layout.fillWidth: true
                             Layout.topMargin: 6
                         }

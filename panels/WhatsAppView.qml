@@ -243,9 +243,29 @@ ColumnLayout {
             spacing: 4
             boundsBehavior: Flickable.StopAtBounds
             model: WhatsApp.messages
-            onCountChanged: Qt.callLater(positionViewAtEnd)
-            onVisibleChanged: if (visible)
-                Qt.callLater(positionViewAtEnd)
+            property string firstId: ""
+            property string lastId: ""
+            onCountChanged: {
+                const msgs = WhatsApp.messages;
+                const first = msgs[0]?.id ?? "", last = msgs[msgs.length - 1]?.id ?? "";
+                const anchor = msgs.findIndex(m => m.id === firstId);
+                const prepended = firstId && last === lastId && anchor > 0;
+                firstId = first;
+                lastId = last;
+                Qt.callLater(() => prepended ? positionViewAtIndex(anchor, ListView.Beginning) : positionViewAtEnd());
+            }
+            onContentYChanged: if (atYBeginning && count >= WhatsApp.limit && !WhatsApp.loadingOlder && moving)
+                WhatsApp.loadOlder()
+
+            header: Label {
+                width: ListView.view.width
+                height: WhatsApp.loadingOlder ? 28 : 0
+                visible: WhatsApp.loadingOlder
+                horizontalAlignment: Text.AlignHCenter
+                text: "Carregando mensagens antigas…"
+                color: Theme.muted
+                font.pixelSize: Theme.textXs
+            }
 
             delegate: Item {
                 id: msg
@@ -253,40 +273,153 @@ ColumnLayout {
                 required property int index
                 readonly property var prev: index > 0 ? WhatsApp.messages[index - 1] : null
                 readonly property bool showSender: !!modelData.sender && (!prev || prev.sender !== modelData.sender || prev.fromMe)
+                readonly property string kind: modelData.kind || "text"
+                readonly property bool visual: kind === "image" || kind === "video" || kind === "sticker"
+                readonly property string path: WhatsApp.media[modelData.id] || modelData.path || ""
+                readonly property real maxW: ListView.view.width * 0.78
 
                 width: ListView.view.width
                 height: bubble.height + (prev && prev.fromMe !== modelData.fromMe ? 6 : 0)
+
+                Component.onCompleted: if (kind === "image" || kind === "sticker")
+                    WhatsApp.fetch(modelData)
 
                 Rectangle {
                     id: bubble
                     anchors.bottom: parent.bottom
                     x: msg.modelData.fromMe ? parent.width - width : 0
-                    width: Math.min(Math.max(body.implicitWidth, sender.implicitWidth, stamp.implicitWidth + 40) + 24, parent.width * 0.78)
-                    height: body.implicitHeight + (msg.showSender ? 18 : 0) + 26
+                    width: Math.min(Math.max(content.implicitWidth, stamp.implicitWidth + 30) + 16, msg.maxW)
+                    height: content.implicitHeight + 26
                     radius: 14
-                    color: msg.modelData.fromMe ? Theme.alpha(Theme.accent, 0.2) : Theme.alpha(Theme.text, 0.06)
+                    color: msg.kind === "sticker" ? "transparent" : msg.modelData.fromMe ? Theme.alpha(Theme.accent, 0.2) : Theme.alpha(Theme.text, 0.06)
 
-                    Label {
-                        id: sender
-                        visible: msg.showSender
-                        x: 12
+                    Column {
+                        id: content
+                        x: 8
                         y: 8
-                        text: msg.modelData.sender ?? ""
-                        color: Theme.accent
-                        font.pixelSize: Theme.textXs
+                        spacing: 6
+
+                        Label {
+                            visible: msg.showSender
+                            leftPadding: 4
+                            text: msg.modelData.sender ?? ""
+                            color: Theme.accent
+                            font.pixelSize: Theme.textXs
+                        }
+
+                        Item {
+                            visible: msg.visual
+                            readonly property real ratio: pic.implicitWidth > 0 ? pic.implicitHeight / pic.implicitWidth : 0.75
+                            width: msg.kind === "sticker" ? 120 : Math.min(240, msg.maxW - 16)
+                            height: visible ? Math.min(width * ratio, 300) : 0
+                            Image {
+                                id: pic
+                                anchors.fill: parent
+                                source: msg.visual ? (msg.path && msg.kind !== "video" ? "file://" + msg.path : msg.modelData.thumb ? "file://" + msg.modelData.thumb : "") : ""
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                sourceSize.width: 480
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                visible: pic.status !== Image.Ready
+                                radius: 10
+                                color: Theme.alpha(Theme.text, 0.05)
+                                Icon {
+                                    anchors.centerIn: parent
+                                    text: msg.kind === "video" ? "movie" : "image"
+                                    color: Theme.muted
+                                }
+                            }
+                            Rectangle {
+                                visible: msg.kind === "video"
+                                anchors.centerIn: parent
+                                width: 44
+                                height: 44
+                                radius: 22
+                                color: Theme.alpha(Theme.base, 0.6)
+                                Icon {
+                                    anchors.centerIn: parent
+                                    text: "play_arrow"
+                                    filled: true
+                                    size: 26
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: WhatsApp.openMedia(msg.modelData)
+                            }
+                        }
+
+                        Row {
+                            visible: msg.kind === "audio"
+                            spacing: 8
+                            IconButton {
+                                anchors.verticalCenter: parent.verticalCenter
+                                icon: WhatsApp.playing === msg.modelData.id && !WhatsApp.audioPaused ? "pause" : WhatsApp.pendingPlay === msg.modelData.id ? "downloading" : "play_arrow"
+                                filled: true
+                                iconColor: Theme.accent
+                                onClicked: WhatsApp.toggleAudio(msg.modelData)
+                            }
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(170, msg.maxW - 110)
+                                height: 4
+                                radius: 2
+                                color: Theme.alpha(Theme.text, 0.12)
+                                Rectangle {
+                                    width: parent.width * (WhatsApp.playing === msg.modelData.id ? WhatsApp.playPosition : 0)
+                                    height: parent.height
+                                    radius: 2
+                                    color: Theme.accent
+                                }
+                            }
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: `${Math.floor((msg.modelData.dur || 0) / 60)}:${String((msg.modelData.dur || 0) % 60).padStart(2, "0")}`
+                                color: Theme.subtext
+                                font.family: Theme.mono
+                                font.pixelSize: Theme.textXs
+                            }
+                        }
+
+                        MouseArea {
+                            visible: msg.kind === "document"
+                            width: Math.min(docRow.implicitWidth, msg.maxW - 16)
+                            height: visible ? 36 : 0
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: WhatsApp.openMedia(msg.modelData)
+                            Row {
+                                id: docRow
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 8
+                                Icon {
+                                    text: "description"
+                                    color: Theme.accent
+                                }
+                                Label {
+                                    width: Math.min(implicitWidth, msg.maxW - 60)
+                                    text: msg.modelData.file || "Arquivo"
+                                    font.pixelSize: Theme.textSm
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: !!msg.modelData.text
+                            leftPadding: 4
+                            rightPadding: 4
+                            width: Math.min(implicitWidth, msg.maxW - 16)
+                            text: msg.modelData.text
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            color: Theme.text
+                            font.family: Theme.font
+                            font.pixelSize: Theme.textSm
+                        }
                     }
-                    Text {
-                        id: body
-                        x: 12
-                        y: msg.showSender ? 26 : 8
-                        width: Math.min(implicitWidth, bubble.parent.width * 0.78 - 24)
-                        text: msg.modelData.text
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        color: msg.modelData.text.startsWith("[") ? Theme.subtext : Theme.text
-                        font.family: Theme.font
-                        font.pixelSize: Theme.textSm
-                    }
+
                     Label {
                         id: stamp
                         anchors.right: parent.right

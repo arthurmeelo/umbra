@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net"
 	"os"
 	"os/signal"
@@ -19,6 +20,8 @@ import (
 	"github.com/skip2/go-qrcode"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/proto/waHistorySync"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -32,6 +35,11 @@ type Msg struct {
 	Sender string `json:"sender"`
 	Text   string `json:"text"`
 	Time   int64  `json:"time"`
+	Kind   string `json:"kind"`
+	Thumb  string `json:"thumb,omitempty"`
+	File   string `json:"file,omitempty"`
+	Dur    int    `json:"dur,omitempty"`
+	Path   string `json:"path,omitempty"`
 }
 
 type Chat struct {
@@ -42,17 +50,21 @@ type Chat struct {
 	Time   int64  `json:"time"`
 	Unread int    `json:"unread"`
 	Group  bool   `json:"group"`
+	Muted  bool   `json:"muted"`
 }
 
 type bridge struct {
-	ctx     context.Context
-	cli     *whatsmeow.Client
-	db      *sql.DB
-	mu      sync.Mutex
-	conns   map[net.Conn]*sync.Mutex
-	state   map[string]any
-	qrPath  string
-	refresh *time.Timer
+	ctx      context.Context
+	cli      *whatsmeow.Client
+	db       *sql.DB
+	mu       sync.Mutex
+	conns    map[net.Conn]*sync.Mutex
+	state    map[string]any
+	qrPath   string
+	mediaDir string
+	refresh  *time.Timer
+	devices  *sqlstore.Container
+	log      waLog.Logger
 }
 
 func main() {
@@ -60,36 +72,45 @@ func main() {
 	defer stop()
 
 	stateDir := filepath.Join(os.Getenv("HOME"), ".local/state/umbra/wa")
+	mediaDir := filepath.Join(os.Getenv("HOME"), ".cache/umbra/wa")
 	must(os.MkdirAll(stateDir, 0o700))
+	must(os.MkdirAll(mediaDir, 0o700))
 	runtime := os.Getenv("XDG_RUNTIME_DIR")
 	if runtime == "" {
 		runtime = stateDir
 	}
 
+	store.DeviceProps.RequireFullSync = proto.Bool(true)
 	log := waLog.Stdout("wa", "WARN", false)
 	dbPath := "file:" + filepath.Join(stateDir, "wa.db") + "?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000"
 	container, err := sqlstore.New(ctx, "sqlite3", dbPath, log)
 	must(err)
 	device, err := container.GetFirstDevice(ctx)
 	must(err)
-	device.Platform = "Umbra"
 
 	db, err := sql.Open("sqlite3", dbPath)
 	must(err)
 	_, err = db.Exec(`
-		CREATE TABLE IF NOT EXISTS umbra_messages (chat TEXT, id TEXT, from_me INT, sender TEXT, text TEXT, ts INT, PRIMARY KEY (chat, id));
-		CREATE INDEX IF NOT EXISTS umbra_messages_chat_ts ON umbra_messages (chat, ts);
+		DROP TABLE IF EXISTS umbra_messages;
+		CREATE TABLE IF NOT EXISTS umbra_msgs (chat TEXT, id TEXT, from_me INT, sender TEXT, text TEXT, ts INT,
+			kind TEXT DEFAULT 'text', thumb TEXT DEFAULT '', file TEXT DEFAULT '', dur INT DEFAULT 0, media BLOB, PRIMARY KEY (chat, id));
+		CREATE INDEX IF NOT EXISTS umbra_msgs_chat_ts ON umbra_msgs (chat, ts);
 		CREATE TABLE IF NOT EXISTS umbra_chats (jid TEXT PRIMARY KEY, name TEXT, unread INT DEFAULT 0);`)
 	must(err)
+	db.Exec(`ALTER TABLE umbra_chats ADD COLUMN muted_until INT DEFAULT 0`)
 
 	b := &bridge{
-		ctx:    ctx,
-		cli:    whatsmeow.NewClient(device, log),
-		db:     db,
-		conns:  map[net.Conn]*sync.Mutex{},
-		state:  map[string]any{"t": "state", "state": "connecting"},
-		qrPath: filepath.Join(runtime, "umbra-wa-qr.png"),
+		ctx:      ctx,
+		cli:      whatsmeow.NewClient(device, log),
+		db:       db,
+		conns:    map[net.Conn]*sync.Mutex{},
+		state:    map[string]any{"t": "state", "state": "connecting"},
+		qrPath:   filepath.Join(runtime, "umbra-wa-qr.png"),
+		mediaDir: mediaDir,
+		devices:  container,
+		log:      log,
 	}
+	b.cli.EmitAppStateEventsOnFullSync = true
 	b.cli.AddEventHandler(b.onEvent)
 
 	sock := filepath.Join(runtime, "umbra-wa.sock")
@@ -136,6 +157,20 @@ func (b *bridge) connect() {
 	}
 }
 
+func (b *bridge) relink() {
+	b.cli.Disconnect()
+	b.cli.Store.Delete(b.ctx)
+	b.cli = whatsmeow.NewClient(b.devices.NewDevice(), b.log)
+	b.cli.EmitAppStateEventsOnFullSync = true
+	b.cli.AddEventHandler(b.onEvent)
+	b.db.Exec(`DELETE FROM umbra_msgs; DELETE FROM umbra_chats;`)
+	os.RemoveAll(b.mediaDir)
+	os.MkdirAll(b.mediaDir, 0o700)
+	b.broadcast(b.chats())
+	time.Sleep(time.Second)
+	b.connect()
+}
+
 func (b *bridge) setState(state string, extra map[string]any) {
 	m := map[string]any{"t": "state", "state": state}
 	for k, v := range extra {
@@ -156,47 +191,66 @@ func (b *bridge) onEvent(evt any) {
 		b.setState("connecting", nil)
 	case *events.LoggedOut:
 		b.setState("loggedout", nil)
-		b.cli.Store.Delete(b.ctx)
-		go func() {
-			b.cli.Disconnect()
-			time.Sleep(time.Second)
-			b.connect()
-		}()
+		go b.relink()
 	case *events.Message:
-		if m, ok := b.store(e); ok {
-			chat := b.chatKey(e.Info.Chat)
-			if !e.Info.IsFromMe {
-				b.db.Exec(`INSERT INTO umbra_chats (jid, unread) VALUES (?, 1) ON CONFLICT(jid) DO UPDATE SET unread = unread + 1`, chat)
-			}
-			if e.Info.PushName != "" && !e.Info.IsFromMe && !e.Info.IsGroup {
+		m, ok := b.store(e)
+		if !ok {
+			return
+		}
+		chat := b.chatKey(e.Info.Chat)
+		if !e.Info.IsFromMe {
+			b.db.Exec(`INSERT INTO umbra_chats (jid, unread) VALUES (?, 1) ON CONFLICT(jid) DO UPDATE SET unread = unread + 1`, chat)
+			if e.Info.PushName != "" && !e.Info.IsGroup {
 				b.db.Exec(`INSERT INTO umbra_chats (jid, name) VALUES (?, ?) ON CONFLICT(jid) DO UPDATE SET name = COALESCE(name, excluded.name)`, chat, e.Info.PushName)
 			}
-			b.broadcast(map[string]any{"t": "message", "jid": chat, "message": m})
-			b.scheduleChats()
 		}
+		name, muted := b.chatInfo(chat)
+		b.broadcast(map[string]any{"t": "message", "jid": chat, "name": name, "group": e.Info.IsGroup, "muted": muted, "message": m})
+		b.scheduleChats()
 	case *events.HistorySync:
+		for _, p := range e.Data.GetPushnames() {
+			if j, err := types.ParseJID(p.GetID()); err == nil && p.GetPushname() != "" {
+				b.db.Exec(`INSERT INTO umbra_chats (jid, name) VALUES (?, ?) ON CONFLICT(jid) DO NOTHING`, b.chatKey(j), p.GetPushname())
+			}
+		}
+		touched := []string{}
 		for _, conv := range e.Data.GetConversations() {
 			jid, err := types.ParseJID(conv.GetID())
 			if err != nil {
 				continue
 			}
 			chat := b.chatKey(jid)
+			touched = append(touched, chat)
 			if conv.GetName() != "" {
 				b.db.Exec(`INSERT INTO umbra_chats (jid, name) VALUES (?, ?) ON CONFLICT(jid) DO UPDATE SET name = excluded.name`, chat, conv.GetName())
 			}
-			b.db.Exec(`INSERT INTO umbra_chats (jid, unread) VALUES (?, ?) ON CONFLICT(jid) DO UPDATE SET unread = excluded.unread`, chat, conv.GetUnreadCount())
+			if e.Data.GetSyncType() != waHistorySync.HistorySync_ON_DEMAND {
+				b.db.Exec(`INSERT INTO umbra_chats (jid, unread, muted_until) VALUES (?, ?, ?) ON CONFLICT(jid) DO UPDATE SET unread = excluded.unread, muted_until = excluded.muted_until`,
+					chat, conv.GetUnreadCount(), conv.GetMuteEndTime())
+			}
 			for _, hm := range conv.GetMessages() {
 				if msg, err := b.cli.ParseWebMessage(jid, hm.GetMessage()); err == nil {
 					b.store(msg)
 				}
 			}
 		}
+		b.broadcast(map[string]any{"t": "updated", "jids": touched})
 		b.scheduleChats()
 	case *events.MarkChatAsRead:
 		if e.Action.GetRead() {
 			b.db.Exec(`UPDATE umbra_chats SET unread = 0 WHERE jid = ?`, b.chatKey(e.JID))
 			b.scheduleChats()
 		}
+	case *events.Mute:
+		until := int64(0)
+		if e.Action.GetMuted() {
+			until = e.Action.GetMuteEndTimestamp()
+			if until <= 0 {
+				until = -1
+			}
+		}
+		b.db.Exec(`INSERT INTO umbra_chats (jid, muted_until) VALUES (?, ?) ON CONFLICT(jid) DO UPDATE SET muted_until = excluded.muted_until`, b.chatKey(e.JID), until)
+		b.scheduleChats()
 	case *events.PushName:
 		b.db.Exec(`INSERT INTO umbra_chats (jid, name) VALUES (?, ?) ON CONFLICT(jid) DO NOTHING`, b.chatKey(e.JID), e.NewPushName)
 	}
@@ -212,65 +266,158 @@ func (b *bridge) chatKey(j types.JID) string {
 	return j.String()
 }
 
+type content struct {
+	kind, text, file string
+	thumb            []byte
+	dur              int
+	media            *waE2E.Message
+}
+
+func unwrap(m *waE2E.Message) *waE2E.Message {
+	for m != nil {
+		switch {
+		case m.GetEphemeralMessage().GetMessage() != nil:
+			m = m.GetEphemeralMessage().GetMessage()
+		case m.GetViewOnceMessage().GetMessage() != nil:
+			m = m.GetViewOnceMessage().GetMessage()
+		case m.GetViewOnceMessageV2().GetMessage() != nil:
+			m = m.GetViewOnceMessageV2().GetMessage()
+		case m.GetDocumentWithCaptionMessage().GetMessage() != nil:
+			m = m.GetDocumentWithCaptionMessage().GetMessage()
+		default:
+			return m
+		}
+	}
+	return nil
+}
+
+func describe(m *waE2E.Message) content {
+	m = unwrap(m)
+	if m == nil {
+		return content{}
+	}
+	switch {
+	case m.GetConversation() != "":
+		return content{kind: "text", text: m.GetConversation()}
+	case m.GetExtendedTextMessage() != nil:
+		return content{kind: "text", text: m.GetExtendedTextMessage().GetText()}
+	case m.GetImageMessage() != nil:
+		i := m.GetImageMessage()
+		return content{kind: "image", text: i.GetCaption(), thumb: i.GetJPEGThumbnail(), media: m}
+	case m.GetVideoMessage() != nil:
+		v := m.GetVideoMessage()
+		return content{kind: "video", text: v.GetCaption(), thumb: v.GetJPEGThumbnail(), dur: int(v.GetSeconds()), media: m}
+	case m.GetAudioMessage() != nil:
+		return content{kind: "audio", dur: int(m.GetAudioMessage().GetSeconds()), media: m}
+	case m.GetStickerMessage() != nil:
+		return content{kind: "sticker", media: m}
+	case m.GetDocumentMessage() != nil:
+		d := m.GetDocumentMessage()
+		return content{kind: "document", text: d.GetCaption(), file: d.GetFileName(), thumb: d.GetJPEGThumbnail(), media: m}
+	case m.GetContactMessage() != nil:
+		return content{kind: "text", text: "[contato " + m.GetContactMessage().GetDisplayName() + "]"}
+	case m.GetLocationMessage() != nil:
+		return content{kind: "text", text: "[localização]"}
+	case m.GetPollCreationMessage() != nil:
+		return content{kind: "text", text: "[enquete] " + m.GetPollCreationMessage().GetName()}
+	}
+	return content{}
+}
+
+func preview(kind, text, file string) string {
+	label := map[string]string{"image": "📷 Foto", "video": "🎥 Vídeo", "audio": "🎤 Áudio", "sticker": "Figurinha", "document": "📄 " + file}[kind]
+	switch {
+	case label == "":
+		return text
+	case text == "":
+		return label
+	}
+	return label + " · " + text
+}
+
 func (b *bridge) store(e *events.Message) (Msg, bool) {
-	text := describe(e.Message)
-	if text == "" || e.Info.Chat.Server == types.BroadcastServer {
+	c := describe(e.Message)
+	if c.kind == "" || e.Info.Chat.Server == types.BroadcastServer {
 		return Msg{}, false
 	}
-	m := Msg{ID: e.Info.ID, FromMe: e.Info.IsFromMe, Text: text, Time: e.Info.Timestamp.Unix()}
+	chat := b.chatKey(e.Info.Chat)
+	m := Msg{ID: e.Info.ID, FromMe: e.Info.IsFromMe, Text: c.text, Time: e.Info.Timestamp.Unix(), Kind: c.kind, File: c.file, Dur: c.dur}
 	if e.Info.IsGroup && !e.Info.IsFromMe {
 		m.Sender = e.Info.PushName
 		if m.Sender == "" {
 			m.Sender = b.contactName(e.Info.Sender)
 		}
 	}
-	_, err := b.db.Exec(`INSERT OR IGNORE INTO umbra_messages (chat, id, from_me, sender, text, ts) VALUES (?, ?, ?, ?, ?, ?)`,
-		b.chatKey(e.Info.Chat), m.ID, m.FromMe, m.Sender, m.Text, m.Time)
+	if len(c.thumb) > 0 {
+		m.Thumb = filepath.Join(b.mediaDir, safe(m.ID)+"-thumb.jpg")
+		os.WriteFile(m.Thumb, c.thumb, 0o600)
+	}
+	var media []byte
+	if c.media != nil {
+		media, _ = proto.Marshal(c.media)
+	}
+	_, err := b.db.Exec(`INSERT OR IGNORE INTO umbra_msgs (chat, id, from_me, sender, text, ts, kind, thumb, file, dur, media) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		chat, m.ID, m.FromMe, m.Sender, m.Text, m.Time, m.Kind, m.Thumb, m.File, m.Dur, media)
+	m.Path = b.cached(m.ID)
 	return m, err == nil
 }
 
-func describe(m *waE2E.Message) string {
-	if m == nil {
-		return ""
-	}
-	if inner := m.GetEphemeralMessage().GetMessage(); inner != nil {
-		return describe(inner)
-	}
-	if inner := m.GetViewOnceMessage().GetMessage(); inner != nil {
-		return describe(inner)
-	}
-	if inner := m.GetDocumentWithCaptionMessage().GetMessage(); inner != nil {
-		return describe(inner)
-	}
-	withCaption := func(label, caption string) string {
-		if caption == "" {
-			return label
+func safe(id string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '/' || r == '.' {
+			return '_'
 		}
-		return label + " " + caption
-	}
-	switch {
-	case m.GetConversation() != "":
-		return m.GetConversation()
-	case m.GetExtendedTextMessage() != nil:
-		return m.GetExtendedTextMessage().GetText()
-	case m.GetImageMessage() != nil:
-		return withCaption("[foto]", m.GetImageMessage().GetCaption())
-	case m.GetVideoMessage() != nil:
-		return withCaption("[vídeo]", m.GetVideoMessage().GetCaption())
-	case m.GetAudioMessage() != nil:
-		return "[áudio]"
-	case m.GetStickerMessage() != nil:
-		return "[figurinha]"
-	case m.GetDocumentMessage() != nil:
-		return withCaption("[arquivo "+m.GetDocumentMessage().GetFileName()+"]", m.GetDocumentMessage().GetCaption())
-	case m.GetContactMessage() != nil:
-		return "[contato " + m.GetContactMessage().GetDisplayName() + "]"
-	case m.GetLocationMessage() != nil:
-		return "[localização]"
-	case m.GetPollCreationMessage() != nil:
-		return "[enquete] " + m.GetPollCreationMessage().GetName()
+		return r
+	}, id)
+}
+
+func (b *bridge) cached(id string) string {
+	matches, _ := filepath.Glob(filepath.Join(b.mediaDir, safe(id)+".*"))
+	for _, p := range matches {
+		if !strings.HasSuffix(p, "-thumb.jpg") {
+			return p
+		}
 	}
 	return ""
+}
+
+func (b *bridge) download(chat, id string) (string, error) {
+	if p := b.cached(id); p != "" {
+		return p, nil
+	}
+	var raw []byte
+	if err := b.db.QueryRow(`SELECT media FROM umbra_msgs WHERE chat = ? AND id = ?`, chat, id).Scan(&raw); err != nil || raw == nil {
+		return "", fmt.Errorf("sem mídia")
+	}
+	msg := &waE2E.Message{}
+	if err := proto.Unmarshal(raw, msg); err != nil {
+		return "", err
+	}
+	data, err := b.cli.DownloadAny(b.ctx, msg)
+	if err != nil {
+		return "", err
+	}
+	ext := ".bin"
+	mimetype := ""
+	switch {
+	case msg.GetImageMessage() != nil:
+		mimetype = msg.GetImageMessage().GetMimetype()
+	case msg.GetVideoMessage() != nil:
+		mimetype = msg.GetVideoMessage().GetMimetype()
+	case msg.GetAudioMessage() != nil:
+		mimetype, ext = msg.GetAudioMessage().GetMimetype(), ".ogg"
+	case msg.GetStickerMessage() != nil:
+		mimetype, ext = msg.GetStickerMessage().GetMimetype(), ".webp"
+	case msg.GetDocumentMessage() != nil:
+		if e := filepath.Ext(msg.GetDocumentMessage().GetFileName()); e != "" {
+			ext = e
+		}
+	}
+	if exts, _ := mime.ExtensionsByType(strings.Split(mimetype, ";")[0]); len(exts) > 0 && ext == ".bin" {
+		ext = exts[len(exts)-1]
+	}
+	path := filepath.Join(b.mediaDir, safe(id)+ext)
+	return path, os.WriteFile(path, data, 0o600)
 }
 
 func (b *bridge) contactName(j types.JID) string {
@@ -290,6 +437,17 @@ func (b *bridge) contactName(j types.JID) string {
 	return "+" + j.User
 }
 
+func (b *bridge) chatInfo(chat string) (string, bool) {
+	var name string
+	var until int64
+	b.db.QueryRow(`SELECT COALESCE(name, ''), COALESCE(muted_until, 0) FROM umbra_chats WHERE jid = ?`, chat).Scan(&name, &until)
+	j, _ := types.ParseJID(chat)
+	if contact := b.contactName(j); j.Server != types.GroupServer && !strings.HasPrefix(contact, "+") || name == "" {
+		name = contact
+	}
+	return name, until < 0 || until > time.Now().Unix()
+}
+
 func (b *bridge) syncNames() {
 	if groups, err := b.cli.GetJoinedGroups(b.ctx); err == nil {
 		for _, g := range groups {
@@ -305,45 +463,71 @@ func (b *bridge) scheduleChats() {
 	if b.refresh != nil {
 		b.refresh.Stop()
 	}
-	b.refresh = time.AfterFunc(300*time.Millisecond, func() { b.broadcast(b.chats()) })
+	b.refresh = time.AfterFunc(400*time.Millisecond, func() { b.broadcast(b.chats()) })
 }
 
 func (b *bridge) chats() map[string]any {
 	rows, err := b.db.Query(`
-		SELECT m.chat, COALESCE(c.name, ''), m.text, m.from_me, m.ts, COALESCE(c.unread, 0)
-		FROM umbra_messages m
-		JOIN (SELECT chat, MAX(ts) AS ts FROM umbra_messages GROUP BY chat) last ON last.chat = m.chat AND last.ts = m.ts
+		SELECT m.chat, m.text, m.kind, m.file, m.from_me, m.ts, COALESCE(c.unread, 0)
+		FROM umbra_msgs m
+		JOIN (SELECT chat, MAX(ts) AS ts FROM umbra_msgs GROUP BY chat) last ON last.chat = m.chat AND last.ts = m.ts
 		LEFT JOIN umbra_chats c ON c.jid = m.chat
-		GROUP BY m.chat ORDER BY m.ts DESC LIMIT 80`)
+		GROUP BY m.chat ORDER BY m.ts DESC LIMIT 150`)
 	list := []Chat{}
 	if err == nil {
-		defer rows.Close()
+		type row struct {
+			c          Chat
+			kind, file string
+		}
+		var all []row
 		for rows.Next() {
-			var c Chat
-			rows.Scan(&c.JID, &c.Name, &c.Last, &c.LastMe, &c.Time, &c.Unread)
-			j, _ := types.ParseJID(c.JID)
-			c.Group = j.Server == types.GroupServer
-			if contact := b.contactName(j); !c.Group && !strings.HasPrefix(contact, "+") || c.Name == "" {
-				c.Name = contact
-			}
-			list = append(list, c)
+			var r row
+			rows.Scan(&r.c.JID, &r.c.Last, &r.kind, &r.file, &r.c.LastMe, &r.c.Time, &r.c.Unread)
+			all = append(all, r)
+		}
+		rows.Close()
+		for _, r := range all {
+			j, _ := types.ParseJID(r.c.JID)
+			r.c.Group = j.Server == types.GroupServer
+			r.c.Name, r.c.Muted = b.chatInfo(r.c.JID)
+			r.c.Last = preview(r.kind, r.c.Last, r.file)
+			list = append(list, r.c)
 		}
 	}
 	return map[string]any{"t": "chats", "chats": list}
 }
 
-func (b *bridge) messages(chat string) map[string]any {
-	rows, err := b.db.Query(`SELECT id, from_me, sender, text, ts FROM (SELECT * FROM umbra_messages WHERE chat = ? ORDER BY ts DESC LIMIT 120) ORDER BY ts`, chat)
+func (b *bridge) messages(chat string, limit int) map[string]any {
+	rows, err := b.db.Query(`SELECT id, from_me, sender, text, ts, kind, thumb, file, dur FROM
+		(SELECT * FROM umbra_msgs WHERE chat = ? ORDER BY ts DESC LIMIT ?) ORDER BY ts`, chat, limit)
 	list := []Msg{}
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
 			var m Msg
-			rows.Scan(&m.ID, &m.FromMe, &m.Sender, &m.Text, &m.Time)
+			rows.Scan(&m.ID, &m.FromMe, &m.Sender, &m.Text, &m.Time, &m.Kind, &m.Thumb, &m.File, &m.Dur)
+			if m.Kind != "text" {
+				m.Path = b.cached(m.ID)
+			}
 			list = append(list, m)
 		}
 	}
 	return map[string]any{"t": "messages", "jid": chat, "messages": list}
+}
+
+func (b *bridge) older(chat string) {
+	var id string
+	var fromMe bool
+	var ts int64
+	if err := b.db.QueryRow(`SELECT id, from_me, ts FROM umbra_msgs WHERE chat = ? ORDER BY ts LIMIT 1`, chat).Scan(&id, &fromMe, &ts); err != nil {
+		return
+	}
+	jid, err := types.ParseJID(chat)
+	if err != nil {
+		return
+	}
+	info := &types.MessageInfo{MessageSource: types.MessageSource{Chat: jid, IsFromMe: fromMe}, ID: id, Timestamp: time.Unix(ts, 0)}
+	b.cli.SendPeerMessage(b.ctx, b.cli.BuildHistorySyncRequest(info, 50))
 }
 
 func (b *bridge) markRead(chat string) {
@@ -354,10 +538,10 @@ func (b *bridge) markRead(chat string) {
 		return
 	}
 	jid, err := types.ParseJID(chat)
-	if err != nil {
+	if err != nil || jid.Server == types.GroupServer {
 		return
 	}
-	rows, err := b.db.Query(`SELECT id, ts FROM umbra_messages WHERE chat = ? AND from_me = 0 ORDER BY ts DESC LIMIT ?`, chat, min(unread, 30))
+	rows, err := b.db.Query(`SELECT id, ts FROM umbra_msgs WHERE chat = ? AND from_me = 0 ORDER BY ts DESC LIMIT ?`, chat, min(unread, 30))
 	if err != nil {
 		return
 	}
@@ -371,7 +555,7 @@ func (b *bridge) markRead(chat string) {
 		ids = append(ids, id)
 		last = max(last, ts)
 	}
-	if len(ids) > 0 && jid.Server != types.GroupServer {
+	if len(ids) > 0 {
 		b.cli.MarkRead(b.ctx, ids, time.Unix(last, 0), jid, types.EmptyJID)
 	}
 }
@@ -385,8 +569,8 @@ func (b *bridge) send(chat, text string) error {
 	if err != nil {
 		return err
 	}
-	m := Msg{ID: resp.ID, FromMe: true, Text: text, Time: resp.Timestamp.Unix()}
-	b.db.Exec(`INSERT OR IGNORE INTO umbra_messages (chat, id, from_me, sender, text, ts) VALUES (?, ?, 1, '', ?, ?)`, chat, m.ID, text, m.Time)
+	m := Msg{ID: resp.ID, FromMe: true, Text: text, Time: resp.Timestamp.Unix(), Kind: "text"}
+	b.db.Exec(`INSERT OR IGNORE INTO umbra_msgs (chat, id, from_me, sender, text, ts) VALUES (?, ?, 1, '', ?, ?)`, chat, m.ID, text, m.Time)
 	b.broadcast(map[string]any{"t": "message", "jid": chat, "message": m})
 	b.scheduleChats()
 	return nil
@@ -418,7 +602,11 @@ func (b *bridge) handle(conn net.Conn) {
 	sc := bufio.NewScanner(conn)
 	sc.Buffer(make([]byte, 64*1024), 1<<20)
 	for sc.Scan() {
-		var req struct{ T, JID, Text string }
+		var req struct {
+			T, JID, ID, Text string
+			Limit            int
+			Read             bool
+		}
 		if json.Unmarshal(sc.Bytes(), &req) != nil {
 			continue
 		}
@@ -426,17 +614,34 @@ func (b *bridge) handle(conn net.Conn) {
 		case "chats":
 			b.write(conn, b.chats())
 		case "open":
-			b.write(conn, b.messages(req.JID))
-			b.markRead(req.JID)
-			b.scheduleChats()
+			limit := max(req.Limit, 60)
+			res := b.messages(req.JID, limit)
+			b.write(conn, res)
+			if req.Read {
+				b.markRead(req.JID)
+				b.scheduleChats()
+			}
+			if n := len(res["messages"].([]Msg)); n < limit && req.Limit > 60 {
+				go b.older(req.JID)
+			}
+		case "media":
+			go func(chat, id string) {
+				path, err := b.download(chat, id)
+				ev := map[string]any{"t": "media", "jid": chat, "id": id, "path": path}
+				if err != nil {
+					ev["error"] = err.Error()
+				}
+				b.write(conn, ev)
+			}(req.JID, req.ID)
 		case "send":
 			if text := strings.TrimSpace(req.Text); text != "" {
 				if err := b.send(req.JID, text); err != nil {
 					b.write(conn, map[string]any{"t": "error", "error": err.Error()})
 				}
 			}
-		case "logout":
+		case "relink":
 			b.cli.Logout(b.ctx)
+			go b.relink()
 		}
 	}
 }

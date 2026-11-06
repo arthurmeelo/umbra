@@ -9,6 +9,7 @@ Singleton {
 
     property bool powerMenuOpen: false
     property bool launcherOpen: false
+    property string panelTab: "notifs"
     property bool dnd: false
     property bool nightLight: false
     property string panelScreen: ""
