@@ -47,6 +47,13 @@ PanelWindow {
     onOpenChanged: if (open)
         Notifs.markRead()
 
+    Binding {
+        target: Docker
+        property: "watching"
+        value: true
+        when: root.open
+    }
+
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
@@ -242,6 +249,11 @@ PanelWindow {
                                         id: "tasks",
                                         label: "Tarefas",
                                         count: Tasks.pending
+                                    },
+                                    {
+                                        id: "docker",
+                                        label: "Docker",
+                                        count: Docker.running
                                     }
                                 ]
                                 MouseArea {
@@ -331,6 +343,12 @@ PanelWindow {
 
                         TaskList {
                             visible: side.tab === "tasks"
+                            Layout.fillWidth: true
+                            Layout.topMargin: 6
+                        }
+
+                        DockerList {
+                            visible: side.tab === "docker"
                             Layout.fillWidth: true
                             Layout.topMargin: 6
                         }
