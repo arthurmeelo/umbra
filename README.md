@@ -11,7 +11,7 @@ Notificação chega como um cometa correndo pelo topo. Segurando Super, as luzes
 
 ## Painel
 
-Encoste o mouse no topo, aperte Super+N ou toque em Super para abrir.
+Encoste o mouse no meio do topo, aperte Super+N ou toque em Super para abrir.
 
 - **Busca** (já focada quando abre pelo Super): apps, contas (`12*3+4`, `10 usd em brl`), ações (`bloquear`, `wifi`, `tema azul`…), janelas abertas, arquivos e web.
 - **Controles:** Wi-Fi, Bluetooth, não perturbe, luz noturna, perfil de energia (com modo automático), volume, microfone, brilho e saída de áudio.
@@ -21,11 +21,11 @@ Encoste o mouse no topo, aperte Super+N ou toque em Super para abrir.
   - **Instagram:** Direct com conversas, fotos, vídeos, publicações compartilhadas, áudios, resposta e notificação.
 - **Aparência:** cor do tema e transparência das janelas.
 
-Aberto pelo mouse, o painel fecha assim que o mouse sai dele. Aberto pelo atalho, ou fixado com um clique dentro, ele fica até você clicar fora ou apertar Esc. Com uma janela em tela cheia, encostar no topo não abre nada.
+Aberto pelo mouse, o painel fecha assim que o mouse sai dele. Aberto pelo atalho, ou fixado com um clique dentro, ele fica até você clicar fora ou apertar Esc. Com uma janela em tela cheia (Super+F ou vídeo), encostar no topo não abre nada; maximizada funciona normal.
 
 ## Painel de dev
 
-Encoste o mouse no canto superior esquerdo ou aperte Super+D. Em cima ficam CPU, memória e disco; embaixo, as abas:
+Encoste o mouse no topo, do canto esquerdo até onde começa o painel de cima, ou aperte Super+D. Em cima ficam CPU, memória e disco; embaixo, as abas:
 
 - **Docker:** containers por projeto, com iniciar/parar, reiniciar, logs e shell.
 - **Portas:** servidores escutando, com abrir no navegador e encerrar o processo.
@@ -84,7 +84,7 @@ A aba usa `bridge/wa`, um cliente **não oficial** (whatsmeow) que entra como ap
 cd bridge/wa && go build -o umbra-wa .
 ```
 
-O shell inicia o bridge sozinho. Na primeira vez, leia o QR code na aba (WhatsApp › Aparelhos conectados). O histórico completo vem do celular aos poucos, e rolar até o topo de uma conversa busca mensagens mais antigas.
+O shell inicia o bridge sozinho, e o bridge fecha junto com ele. Na primeira vez, leia o QR code na aba (WhatsApp › Aparelhos conectados). O histórico completo vem do celular aos poucos, e rolar até o topo de uma conversa busca mensagens mais antigas.
 
 Daqui dá para enviar texto e figurinhas; fotos e áudios só chegam. Conversas silenciadas ou arquivadas não notificam. A sessão e as mensagens ficam só no seu PC, em `~/.local/state/umbra/wa/`, e a mídia em `~/.cache/umbra/wa/`.
 
