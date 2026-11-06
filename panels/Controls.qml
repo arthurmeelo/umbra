@@ -77,6 +77,11 @@ ColumnLayout {
         id: profiles
         readonly property var options: [
             {
+                value: -1,
+                icon: "motion_mode",
+                label: "Auto"
+            },
+            {
                 value: PowerProfile.PowerSaver,
                 icon: "energy_savings_leaf",
                 label: "Economia"
@@ -92,7 +97,7 @@ ColumnLayout {
                 label: "Desempenho"
             }
         ].filter(o => o.value !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
-        readonly property int current: options.findIndex(o => o.value === PowerProfiles.profile)
+        readonly property int current: Power.auto ? 0 : options.findIndex(o => o.value === PowerProfiles.profile)
 
         Layout.fillWidth: true
         implicitHeight: 40
@@ -131,7 +136,8 @@ ColumnLayout {
                     height: parent.height
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: PowerProfiles.profile = modelData.value
+                    readonly property bool inUse: Power.auto && modelData.value === PowerProfiles.profile
+                    onClicked: modelData.value < 0 ? Power.setAuto(true) : Power.choose(modelData.value)
                     Row {
                         anchors.centerIn: parent
                         spacing: 6
@@ -145,6 +151,21 @@ ColumnLayout {
                             text: opt.modelData.label
                             font.pixelSize: Theme.textXs
                             color: opt.selected ? Theme.text : Theme.subtext
+                        }
+                    }
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 2
+                        width: 14
+                        height: 2
+                        radius: 1
+                        color: Theme.accent
+                        opacity: opt.inUse ? 1 : 0
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Theme.normal
+                            }
                         }
                     }
                 }
