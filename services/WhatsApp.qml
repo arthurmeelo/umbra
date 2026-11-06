@@ -16,12 +16,15 @@ Singleton {
     property int limit: 60
     property bool loadingOlder: false
     property var media: ({})
+    property var avatars: ({})
+    property var stickers: []
+    readonly property int archivedCount: chats.filter(c => c.archived).length
     property string error: ""
     property string playing: ""
     property string pendingPlay: ""
     readonly property real playPosition: player.duration > 0 ? player.position / player.duration : 0
     readonly property var currentChat: chats.find(c => c.jid === current) ?? null
-    readonly property int unread: chats.reduce((n, c) => n + (c.unread > 0 && !c.muted ? 1 : 0), 0)
+    readonly property int unread: chats.reduce((n, c) => n + (c.unread > 0 && !c.muted && !c.archived ? 1 : 0), 0)
     readonly property bool viewing: Ui.panelScreen !== "" && Ui.panelTab === "whatsapp"
 
     function request(obj) {
@@ -74,12 +77,36 @@ Singleton {
     function pathOf(m) {
         return media[m.id] || m.path || "";
     }
-    function fetch(m) {
+    function fetch(m, jid) {
         if (!pathOf(m) && media[m.id] !== "")
             request({
                 t: "media",
-                jid: current,
+                jid: jid ?? current,
                 id: m.id
+            });
+    }
+    function avatar(jid) {
+        if (avatars[jid] === undefined) {
+            avatars[jid] = "";
+            request({
+                t: "avatar",
+                jid: jid
+            });
+        }
+        return avatars[jid] ? "file://" + avatars[jid] : "";
+    }
+    function loadStickers() {
+        request({
+            t: "stickers"
+        });
+    }
+    function sendSticker(st) {
+        if (current)
+            request({
+                t: "sendSticker",
+                jid: current,
+                src: st.chat,
+                id: st.id
             });
     }
     function openMedia(m) {
@@ -123,7 +150,7 @@ Singleton {
             })[m.kind];
         const text = [label, m.text].filter(s => s).join(" · ");
         const summary = ev.group && m.sender ? `${m.sender} · ${ev.name}` : ev.name;
-        Quickshell.execDetached(["sh", "-c", 'a=$(notify-send -a WhatsApp -i "$1" -A default=Responder -- "$2" "$3"); [ "$a" = default ] && qs -c umbra ipc call whatsapp open "$4"', "sh", m.thumb || "com.ktechpit.whatsie", summary, text, ev.jid]);
+        Quickshell.execDetached(["sh", "-c", 'a=$(notify-send -a WhatsApp -i "$1" -A default=Responder -- "$2" "$3"); [ "$a" = default ] && qs -c umbra ipc call whatsapp open "$4"', "sh", m.thumb || avatars[ev.jid] || "com.ktechpit.whatsie", summary, text, ev.jid]);
     }
 
     function handle(line) {
@@ -176,6 +203,16 @@ Singleton {
                 pendingOpen = "";
                 Qt.openUrlExternally("file://" + ev.path);
             }
+        } else if (ev.t === "avatar") {
+            if (ev.path)
+                avatars = Object.assign({}, avatars, {
+                    [ev.jid]: ev.path
+                });
+        } else if (ev.t === "stickers") {
+            stickers = ev.stickers;
+            for (const st of stickers)
+                if (!st.path)
+                    fetch(st, st.chat);
         } else if (ev.t === "error")
             error = ev.error;
     }
