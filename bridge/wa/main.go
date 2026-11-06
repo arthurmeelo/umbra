@@ -76,6 +76,14 @@ type bridge struct {
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go func(parent int) {
+		for range time.Tick(2 * time.Second) {
+			if os.Getppid() != parent {
+				stop()
+				return
+			}
+		}
+	}(os.Getppid())
 
 	stateDir := filepath.Join(os.Getenv("HOME"), ".local/state/umbra/wa")
 	mediaDir := filepath.Join(os.Getenv("HOME"), ".cache/umbra/wa")

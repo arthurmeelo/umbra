@@ -21,7 +21,7 @@ Encoste o mouse no topo, aperte Super+N ou toque em Super para abrir.
   - **Instagram:** Direct com conversas, fotos, vídeos, publicações compartilhadas, áudios, resposta e notificação.
 - **Aparência:** cor do tema e transparência das janelas.
 
-Aberto pelo mouse, o painel fecha quando o mouse sai. Aberto pelo Super, ou fixado com um clique (clicar num campo de texto também fixa), ele fecha clicando fora, com Esc ou alguns segundos depois do mouse sair, menos enquanto você digita.
+Aberto pelo mouse, o painel fecha assim que o mouse sai dele. Aberto pelo atalho, ou fixado com um clique dentro, ele fica até você clicar fora ou apertar Esc. Com uma janela em tela cheia, encostar no topo não abre nada.
 
 ## Painel de dev
 

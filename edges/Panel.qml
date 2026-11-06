@@ -31,18 +31,17 @@ PanelWindow {
     }
 
     screen: modelData
-    visible: open || sheet.height > 0
     anchors.top: true
     exclusionMode: ExclusionMode.Ignore
     implicitWidth: Math.min(modelData.width - 2 * Theme.frameRadius - 24, 900)
     implicitHeight: fullHeight
     color: "transparent"
     mask: Region {
-        item: sheet
+        item: root.open || sheet.height > 0 ? sheet : strip
     }
     WlrLayershell.namespace: "umbra-panel"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: open && Ui.panelPinned ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: !open ? WlrKeyboardFocus.None : Ui.panelPinned ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     onOpenChanged: if (open)
         Notifs.markRead()
@@ -52,47 +51,38 @@ PanelWindow {
         precision: SystemClock.Minutes
     }
 
-    readonly property bool wantsGrab: open && Ui.panelPinned
-    property bool grabbing: false
-    onWantsGrabChanged: wantsGrab ? grabDelay.restart() : (grabDelay.stop(), grabbing = false)
-    Timer {
-        id: grabDelay
-        interval: 250
-        onTriggered: root.grabbing = root.wantsGrab
-    }
-
     HyprlandFocusGrab {
-        active: root.grabbing
+        active: root.open && Ui.panelPinned
         windows: [root]
         onCleared: Ui.closePanel()
     }
 
-    readonly property bool typing: (sheet.Window.activeFocusItem?.text ?? "").length > 0
     readonly property Item focusedItem: sheet.Window.activeFocusItem
     onFocusedItemChanged: if (open && focusedItem?.cursorPosition !== undefined)
         Ui.panelPinned = true
-    Timer {
-        id: leave
-        interval: Ui.panelPinned ? 3500 : 600
-        onTriggered: {
-            if (hover.hovered || !root.open)
-                return;
-            if (root.typing)
-                return restart();
-            Ui.closePanel();
-        }
-    }
     Connections {
         target: Ui
         function onSearchRequested() {
             if (root.open)
                 search.focusInput();
         }
-        function onPanelScreenChanged() {
-            leave.stop();
-            if (root.open && Ui.panelPinned)
-                leave.restart();
-        }
+    }
+
+    HoverHandler {
+        onHoveredChanged: if (!hovered && root.open && !Ui.panelPinned)
+            Ui.closePanel()
+    }
+
+    MouseArea {
+        id: strip
+        x: 0
+        width: parent.width
+        height: Hyprland.monitorFor(root.modelData)?.activeWorkspace?.hasFullscreen ? 0 : 3
+        enabled: !root.open
+        hoverEnabled: true
+        onContainsMouseChanged: if (containsMouse)
+            Ui.openPanel(root.modelData.name, false)
+        onClicked: Ui.openPanel(root.modelData.name, true)
     }
 
     Item {
@@ -108,10 +98,6 @@ PanelWindow {
             }
         }
 
-        HoverHandler {
-            id: hover
-            onHoveredChanged: hovered ? leave.stop() : leave.restart()
-        }
         TapHandler {
             onTapped: Ui.panelPinned = true
         }

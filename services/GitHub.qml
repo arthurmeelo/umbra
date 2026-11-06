@@ -68,7 +68,10 @@ Singleton {
 
     function notify(list) {
         const fresh = list.filter(n => n.unread && seen && !seen[n.id + n.time]);
-        seen = Object.fromEntries(list.map(n => [n.id + n.time, true]));
+        const next = {};
+        for (const n of list)
+            next[n.id + n.time] = true;
+        seen = next;
         if (Ui.dnd)
             return;
         for (const n of fresh.slice(0, 3))

@@ -297,7 +297,13 @@ class Bridge:
             self.conns.remove(conn)
             conn.close()
 
+    def orphan_guard(self, parent):
+        while os.getppid() == parent:
+            time.sleep(2)
+        os._exit(0)
+
     def serve(self):
+        threading.Thread(target=self.orphan_guard, args=(os.getppid(),), daemon=True).start()
         SOCK.unlink(missing_ok=True)
         srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         srv.bind(str(SOCK))

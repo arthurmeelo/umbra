@@ -20,9 +20,7 @@ PanelWindow {
     implicitHeight: Theme.frameRadius
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    mask: Region {
-        item: hot
-    }
+    mask: Region {}
     WlrLayershell.namespace: "umbra-edge"
     WlrLayershell.layer: WlrLayer.Top
 
@@ -135,30 +133,6 @@ PanelWindow {
                     }
                 }
             }
-        }
-    }
-
-    MouseArea {
-        id: hot
-        anchors {
-            top: parent.top
-            left: parent.left
-            right: parent.right
-        }
-        height: 3
-        hoverEnabled: true
-        onContainsMouseChanged: containsMouse ? dwell.restart() : dwell.stop()
-        readonly property bool corner: mouseX < 160
-        onClicked: corner ? Ui.openDev(root.modelData.name, true) : Ui.openPanel(root.modelData.name, true)
-    }
-    Timer {
-        id: dwell
-        interval: 220
-        onTriggered: {
-            if (hot.corner && Ui.devScreen !== root.modelData.name)
-                Ui.openDev(root.modelData.name, false);
-            else if (!hot.corner && Ui.panelScreen !== root.modelData.name)
-                Ui.openPanel(root.modelData.name, false);
         }
     }
 }

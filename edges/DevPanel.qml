@@ -16,20 +16,18 @@ PanelWindow {
     readonly property real fullHeight: Math.min(body.implicitHeight + 40, modelData.height * 0.86)
 
     screen: modelData
-    visible: open || sheet.height > 0
     anchors.top: true
     anchors.left: true
-    margins.left: Theme.frameRadius
     exclusionMode: ExclusionMode.Ignore
-    implicitWidth: Math.min(modelData.width - 2 * Theme.frameRadius - 24, 520)
+    implicitWidth: Math.min(modelData.width - 2 * Theme.frameRadius - 24, 520) + Theme.frameRadius
     implicitHeight: fullHeight
     color: "transparent"
     mask: Region {
-        item: sheet
+        item: root.open || sheet.height > 0 ? sheet : strip
     }
     WlrLayershell.namespace: "umbra-dev"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: open && Ui.devPinned ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: !open ? WlrKeyboardFocus.None : Ui.devPinned ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     Binding {
         target: Docker
@@ -50,34 +48,12 @@ PanelWindow {
         when: root.open
     }
 
-    readonly property bool wantsGrab: open && Ui.devPinned
-    property bool grabbing: false
-    onWantsGrabChanged: wantsGrab ? grabDelay.restart() : (grabDelay.stop(), grabbing = false)
-    Timer {
-        id: grabDelay
-        interval: 250
-        onTriggered: root.grabbing = root.wantsGrab
-    }
     HyprlandFocusGrab {
-        active: root.grabbing
+        active: root.open && Ui.devPinned
         windows: [root]
         onCleared: Ui.closeDev()
     }
 
-    Timer {
-        id: leave
-        interval: Ui.devPinned ? 3500 : 600
-        onTriggered: if (!hover.hovered && root.open)
-            Ui.closeDev()
-    }
-    Connections {
-        target: Ui
-        function onDevScreenChanged() {
-            leave.stop();
-            if (root.open && Ui.devPinned)
-                leave.restart();
-        }
-    }
 
     function ago(t) {
         const s = Date.now() / 1000 - t;
@@ -204,9 +180,27 @@ PanelWindow {
         font.weight: Font.Normal
     }
 
+    HoverHandler {
+        onHoveredChanged: if (!hovered && root.open && !Ui.devPinned)
+            Ui.closeDev()
+    }
+
+    MouseArea {
+        id: strip
+        x: 0
+        width: 160 + Theme.frameRadius
+        height: Hyprland.monitorFor(root.modelData)?.activeWorkspace?.hasFullscreen ? 0 : 3
+        enabled: !root.open
+        hoverEnabled: true
+        onContainsMouseChanged: if (containsMouse)
+            Ui.openDev(root.modelData.name, false)
+        onClicked: Ui.openDev(root.modelData.name, true)
+    }
+
     Item {
         id: sheet
-        width: parent.width
+        x: Theme.frameRadius
+        width: parent.width - Theme.frameRadius
         height: root.open ? root.fullHeight : 0
         clip: true
         Behavior on height {
@@ -216,10 +210,6 @@ PanelWindow {
             }
         }
 
-        HoverHandler {
-            id: hover
-            onHoveredChanged: hovered ? leave.stop() : leave.restart()
-        }
         TapHandler {
             onTapped: Ui.devPinned = true
         }

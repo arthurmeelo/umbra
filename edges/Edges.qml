@@ -88,9 +88,6 @@ Scope {
     Hud {
         modelData: root.modelData
     }
-    ClickCatcher {
-        modelData: root.modelData
-    }
     Panel {
         modelData: root.modelData
     }
