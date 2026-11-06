@@ -7,21 +7,53 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    property bool barVisible: true
     property bool powerMenuOpen: false
     property bool dnd: false
     property bool nightLight: false
-    property string controlCenterScreen: ""
+    property string panelScreen: ""
+    property bool panelPinned: false
+    property bool superHeld: false
+    property bool hudShown: false
+    property bool hudSeen: false
 
     readonly property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
 
-    function toggleControlCenter(screenName) {
-        const target = screenName ?? focusedScreen?.name ?? "";
-        controlCenterScreen = controlCenterScreen === target ? "" : target;
+    function openPanel(screenName, pinned) {
+        panelScreen = screenName;
+        panelPinned = pinned;
+    }
+    function closePanel() {
+        panelScreen = "";
+        panelPinned = false;
+    }
+    function togglePanel() {
+        if (panelScreen === focusedScreen?.name && panelPinned)
+            closePanel();
+        else
+            openPanel(focusedScreen?.name ?? "", true);
     }
 
     function run(cmd) {
         Quickshell.execDetached(["sh", "-c", cmd]);
+    }
+
+    onSuperHeldChanged: {
+        hudDelay.stop();
+        if (superHeld) {
+            hudSeen = false;
+            hudDelay.start();
+        }
+        else
+            hudShown = false;
+    }
+
+    Timer {
+        id: hudDelay
+        interval: 320
+        onTriggered: {
+            root.hudShown = root.superHeld;
+            root.hudSeen = root.hudSeen || root.hudShown;
+        }
     }
 
     Process {

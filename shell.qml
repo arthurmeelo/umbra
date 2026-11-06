@@ -3,7 +3,7 @@
 
 import QtQuick
 import Quickshell
-import qs.bar
+import qs.edges
 import qs.panels
 
 ShellRoot {
@@ -13,11 +13,10 @@ ShellRoot {
     }
     Variants {
         model: Quickshell.screens
-        Bar {}
+        Edges {}
     }
 
     NotificationPopups {}
-    Osd {}
     PowerMenu {}
     Shortcuts {}
 }

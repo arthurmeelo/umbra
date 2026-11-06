@@ -18,7 +18,6 @@ Singleton {
     readonly property color red: "#d27a6e"
     readonly property color green: "#9db58a"
 
-    readonly property real glass: 0.84
 
     readonly property string font: "Space Grotesk"
     readonly property string mono: "JetBrainsMono Nerd Font"
@@ -29,11 +28,9 @@ Singleton {
     readonly property int textMd: 13
     readonly property int textLg: 15
 
-    readonly property int barHeight: 34
     readonly property int frameRadius: 16
     readonly property int radius: 16
     readonly property int radiusSm: 10
-    readonly property int gap: 10
 
     readonly property int fast: 140
     readonly property int normal: 240

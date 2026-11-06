@@ -30,10 +30,15 @@ Scope {
         name: "searchToggleRelease"
         onPressed: root.superClean = true
         onReleased: {
-            if (root.superClean)
+            if (root.superClean && !Ui.hudSeen)
                 Ui.run("pkill -x fuzzel || fuzzel");
             root.superClean = true;
         }
+    }
+    GlobalShortcut {
+        name: "workspaceNumber"
+        onPressed: Ui.superHeld = true
+        onReleased: Ui.superHeld = false
     }
     Connections {
         target: Hyprland
@@ -43,10 +48,9 @@ Scope {
     }
 
     Component.onCompleted: {
-        bind("sidebarRightToggle", () => Ui.toggleControlCenter());
-        bind("mediaControlsToggle", () => Ui.toggleControlCenter());
+        bind("sidebarRightToggle", () => Ui.togglePanel());
+        bind("mediaControlsToggle", () => Ui.togglePanel());
         bind("sessionToggle", () => Ui.powerMenuOpen = !Ui.powerMenuOpen);
-        bind("barToggle", () => Ui.barVisible = !Ui.barVisible);
         bind("lock", () => Ui.run("pidof hyprlock || hyprlock"));
         bind("overviewClipboardToggle", () => Ui.run("pkill -x fuzzel || cliphist list | fuzzel --match-mode fzf --dmenu --prompt '󰅌  ' | cliphist decode | wl-copy"));
         bind("overviewEmojiToggle", () => Ui.run(`pkill -x fuzzel || ${hyprScripts}/fuzzel-emoji.sh copy`));

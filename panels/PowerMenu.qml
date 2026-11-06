@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import qs.config
 import qs.services
 import qs.widgets
+import qs.edges
 
 PanelWindow {
     id: root
@@ -74,7 +75,7 @@ PanelWindow {
     Rectangle {
         id: scrim
         anchors.fill: parent
-        color: Theme.alpha(Theme.base, 0.62)
+        color: Theme.alpha(Theme.base, 0.8)
         opacity: Ui.powerMenuOpen ? 1 : 0
         Behavior on opacity {
             NumberAnimation {
@@ -101,14 +102,16 @@ PanelWindow {
 
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "Até logo, " + Quickshell.env("USER")
+                text: "até logo, " + Quickshell.env("USER")
                 color: Theme.subtext
-                font.pixelSize: Theme.textLg
+                font.pixelSize: Theme.textMd
             }
 
-            Row {
+            Item {
                 id: row
-                spacing: 14
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: words.width
+                height: words.height + 26
                 focus: true
 
                 Keys.onPressed: e => {
@@ -129,63 +132,68 @@ PanelWindow {
                     e.accepted = true;
                 }
 
-                Repeater {
-                    model: root.actions
+                Row {
+                    id: words
+                    spacing: 44
 
-                    MouseArea {
-                        id: btn
-                        required property var modelData
-                        required property int index
-                        readonly property bool selected: root.current === index
+                    Repeater {
+                        id: items
+                        model: root.actions
 
-                        width: 104
-                        height: 116
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onEntered: root.current = index
-                        onClicked: root.trigger(index)
+                        MouseArea {
+                            id: btn
+                            required property var modelData
+                            required property int index
+                            readonly property bool selected: root.current === index
 
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 24
-                            color: btn.selected ? Theme.alpha(Theme.accent, 0.14) : Theme.alpha(Theme.mantle, 0.9)
-                            border.width: 1
-                            border.color: btn.selected ? Theme.alpha(Theme.accent, 0.7) : Theme.line
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: Theme.fast
+                            width: word.implicitWidth
+                            height: word.implicitHeight
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: root.current = index
+                            onClicked: root.trigger(index)
+
+                            Label {
+                                id: word
+                                text: btn.modelData.label.toLowerCase()
+                                font.pixelSize: 34
+                                font.weight: btn.selected ? Font.Normal : Font.Light
+                                color: btn.selected ? Theme.text : Theme.muted
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: Theme.fast
+                                    }
                                 }
                             }
-                            Behavior on border.color {
-                                ColorAnimation {
-                                    duration: Theme.fast
-                                }
-                            }
-                        }
-
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: 10
-                            Icon {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: btn.modelData.icon
-                                size: 30
-                                filled: btn.selected
-                                color: btn.selected ? Theme.accent : Theme.text
-                            }
                             Label {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: btn.modelData.label
-                                font.pixelSize: Theme.textSm
-                                color: btn.selected ? Theme.text : Theme.subtext
-                            }
-                            Label {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: btn.modelData.key
+                                anchors.left: word.right
+                                anchors.leftMargin: 4
+                                y: 4
+                                text: btn.modelData.key.toLowerCase()
                                 font.family: Theme.mono
                                 font.pixelSize: Theme.textXs
-                                color: Theme.muted
+                                color: btn.selected ? Theme.accent : Theme.line
                             }
+                        }
+                    }
+                }
+
+                Light {
+                    readonly property Item target: items.itemAt(root.current)
+                    x: target ? target.x : 0
+                    width: target ? target.width : 0
+                    y: words.height + 10
+                    height: 14
+                    Behavior on x {
+                        NumberAnimation {
+                            duration: Theme.normal
+                            easing.type: Easing.OutExpo
+                        }
+                    }
+                    Behavior on width {
+                        NumberAnimation {
+                            duration: Theme.normal
+                            easing.type: Easing.OutExpo
                         }
                     }
                 }

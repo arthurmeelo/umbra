@@ -8,14 +8,22 @@ Singleton {
 
     readonly property var history: server.trackedNotifications.values.slice().reverse()
     property var popups: []
+    property int unread: 0
+    property bool unreadCritical: false
+    signal arrived(Notification n)
 
     function dismissPopup(n) {
         popups = popups.filter(p => p !== n);
     }
+    function markRead() {
+        unread = 0;
+        unreadCritical = false;
+        popups = [];
+    }
     function clearAll() {
         for (const n of server.trackedNotifications.values.slice())
             n.dismiss();
-        popups = [];
+        markRead();
     }
     function activate(n) {
         const def = n.actions.find(a => a.identifier === "default");
@@ -36,9 +44,13 @@ Singleton {
 
         onNotification: n => {
             n.tracked = true;
-            if (!Ui.dnd || n.urgency === NotificationUrgency.Critical)
+            const critical = n.urgency === NotificationUrgency.Critical;
+            root.unread++;
+            root.unreadCritical = root.unreadCritical || critical;
+            if (!Ui.dnd || critical)
                 root.popups = [...root.popups, n];
             n.closed.connect(() => root.dismissPopup(n));
+            root.arrived(n);
         }
     }
 }

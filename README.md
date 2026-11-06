@@ -1,30 +1,38 @@
 # Umbra
 
-Shell Quickshell leve para Hyprland. Substitui o illogical-impulse (`ii`) sem mudar nenhum atalho.
+Shell Quickshell para Hyprland em que a interface é luz nas bordas da tela. Substitui o illogical-impulse (`ii`) sem mudar nenhum atalho.
 
-## Identidade
+## Conceito: luz de borda
 
-- **Ideia:** grafite quente com uma única brasa. Superfícies escuras e foscas, uma cor de destaque, nenhum enfeite que não carregue informação.
-- **Paleta:** `base #0e0f11` · `mantle #141518` · `surface #1b1d21` · `raised #24272c` · `line #2e3137` · texto `#e8e2d6` / `#a39d92` / `#6b675f` · destaque âmbar `#d9a066`. Vermelho `#d27a6e` e verde `#9db58a` só indicam estado.
-- **Tipografia:** Space Grotesk no shell e no lock; JetBrains Mono Nerd Font no terminal; ícones Material Symbols Rounded.
-- **Forma:** barra rente ao topo, com cantos côncavos que transformam a borda da tela numa moldura; raio de 16 px em janelas e painéis; bordas de 1 px.
-- **Movimento:** curvas expo-out (`0.16, 1, 0.3, 1`), 140–420 ms. As animações das camadas do shell são feitas em QML; o Hyprland só aplica o blur.
+Não há barra. A tela é tratada como um objeto físico, com cantos arredondados de moldura, e o sistema se comunica por filetes de luz nas bordas:
 
-## Componentes
-
-| Arquivo | Papel |
+| Borda | Luz |
 |---|---|
-| `bar/` | Barra por monitor: workspaces do monitor, título da janela, relógio, mídia, tray, status e energia. Em telas com menos de 1400 px de largura (o monitor vertical), título e mídia ficam ocultos. |
-| `panels/ControlCenter.qml` | Wi-Fi (lista e senha), Bluetooth (parear/conectar), Não perturbe, luz noturna (hyprsunset), volume, microfone, brilho, saída de áudio e histórico de notificações. |
-| `panels/NotificationPopups.qml` | Servidor de notificações e pop-ups no monitor em foco. |
-| `panels/Osd.qml` | OSD de volume e brilho. |
-| `panels/PowerMenu.qml` | Bloquear, suspender, sair, reiniciar e desligar (setas, Enter, Esc ou B/S/E/R/D). |
-| `panels/Background.qml` | Wallpaper; usa `<nome>-portrait.<ext>` em telas verticais quando existir. |
+| Topo | Um segmento por workspace do monitor: o ativo fica longo e âmbar, os ocupados acesos fracos e os vazios quase apagados. Um ponto no canto direito indica notificações não lidas (vermelho quando alguma é crítica). |
+| Esquerda | Bateria, subindo da base. Respira devagar enquanto carrega e fica vermelha abaixo de 15%. |
+| Direita | Volume em repouso. Acende com o número quando o volume ou o brilho muda; isso substitui o OSD. |
+| Base | Progresso da mídia tocando. |
+
+- **Notificação:** um cometa sai do centro do topo e corre até os cantos, e o cartão cai logo depois.
+- **Segurar Super:** as luzes ganham legendas (números dos workspaces, hora, rede, %, música). Um toque rápido em Super continua abrindo o launcher.
+- **Mouse empurrado contra o topo (ou Super+N):** a linha se estica e se desdobra no painel completo (relógio, mídia, tray, Wi-Fi, Bluetooth, Não perturbe, luz noturna, volume, microfone, brilho, saída de áudio e notificações). Aberto pelo mouse, ele se recolhe quando o mouse sai; um clique dentro o fixa.
+- **Energia (Ctrl+Alt+Del):** palavras grandes com o filete deslizando até a opção (setas, Enter, Esc ou B/S/E/R/D).
+- **Lock:** o mesmo filete aceso no topo da tela.
+
+Paleta: grafite `#0e0f11`–`#2e3137`, tinta `#e8e2d6` / `#a39d92` / `#6b675f` e uma única luz âmbar `#d9a066`. Fonte Space Grotesk; JetBrains Mono para números e legendas.
+
+## Estrutura
+
+| Pasta | Papel |
+|---|---|
+| `edges/` | As luzes de cada monitor (`TopEdge`, `SideEdge`, `BottomEdge`), cantos, legendas (`Hud`) e o painel (`Panel`). `Light.qml` é o filamento com bloom usado em tudo. |
+| `panels/` | Controles do painel, listas de Wi-Fi e Bluetooth, notificações, menu de energia e wallpaper. |
+| `services/` | Estado e integração: áudio (Pipewire), rede (NetworkManager), Bluetooth, brilho, mídia (MPRIS), notificações. |
 | `Shortcuts.qml` | Responde aos mesmos nomes de atalho global que o ii, então os binds do Hyprland continuam valendo. |
 
 ## Atalhos (os mesmos de antes)
 
-Super (soltar) → launcher · Super+N → centro de controle · Ctrl+Alt+Del → energia · Super+J → barra · Super+V → clipboard · Super+. → emoji · Super+Shift+S → recorte · Ctrl+Super+T → escolher wallpaper · Ctrl+Super+Alt+T → wallpaper aleatório · Ctrl+Super+R → reiniciar o shell · Ctrl+Super+P → voltar ao ii.
+Super (toque) → launcher · Super (segurar) → legendas · Super+N → painel · Ctrl+Alt+Del → energia · Super+V → clipboard · Super+. → emoji · Super+Shift+S → recorte · Ctrl+Super+T → escolher wallpaper · Ctrl+Super+Alt+T → wallpaper aleatório · Ctrl+Super+R → reiniciar o shell · Ctrl+Super+P → voltar ao ii.
 
 ## Wallpapers
 

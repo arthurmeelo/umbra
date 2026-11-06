@@ -19,7 +19,7 @@ Row {
             required property SystemTrayItem modelData
 
             width: 26
-            height: Theme.barHeight
+            height: 30
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton

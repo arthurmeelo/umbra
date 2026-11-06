@@ -15,8 +15,8 @@ PanelWindow {
         right: true
     }
     margins {
-        top: 6
-        right: 8
+        top: Theme.frameRadius + 4
+        right: Theme.frameRadius + 4
     }
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: 0
@@ -39,18 +39,27 @@ PanelWindow {
         }
 
         add: Transition {
-            NumberAnimation {
-                property: "x"
-                from: 40
-                to: 0
-                duration: Theme.normal
-                easing.type: Easing.OutCubic
-            }
-            NumberAnimation {
-                property: "opacity"
-                from: 0
-                to: 1
-                duration: Theme.normal
+            SequentialAnimation {
+                PropertyAction {
+                    property: "opacity"
+                    value: 0
+                }
+                PauseAnimation {
+                    duration: 280
+                }
+                ParallelAnimation {
+                    NumberAnimation {
+                        property: "y"
+                        from: -28
+                        duration: Theme.slow
+                        easing.type: Easing.OutExpo
+                    }
+                    NumberAnimation {
+                        property: "opacity"
+                        to: 1
+                        duration: Theme.normal
+                    }
+                }
             }
         }
         remove: Transition {
@@ -82,7 +91,7 @@ PanelWindow {
 
             Timer {
                 running: !card.hovered && !card.critical
-                interval: card.notif.expireTimeout > 0 ? card.notif.expireTimeout : 5500
+                interval: (card.notif?.expireTimeout ?? 0) > 0 ? card.notif.expireTimeout : 5500
                 onTriggered: Notifs.dismissPopup(card.notif)
             }
         }
