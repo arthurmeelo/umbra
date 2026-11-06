@@ -22,7 +22,7 @@ Encoste o mouse no topo, aperte Super+N ou toque em Super para abrir.
   - **Docker:** containers por projeto, com iniciar/parar, reiniciar, logs e shell.
 - **Aparência:** cor do tema e transparência das janelas.
 
-Aberto pelo mouse, o painel fecha quando o mouse sai. Aberto pelo Super ou fixado com um clique, ele fecha clicando fora, com Esc ou alguns segundos depois do mouse sair, menos enquanto você digita.
+Aberto pelo mouse, o painel fecha quando o mouse sai. Aberto pelo Super, ou fixado com um clique (clicar num campo de texto também fixa), ele fecha clicando fora, com Esc ou alguns segundos depois do mouse sair, menos enquanto você digita.
 
 ## Atalhos
 
@@ -58,7 +58,9 @@ A aba usa `bridge/wa`, um cliente **não oficial** (whatsmeow) que entra como ap
 cd bridge/wa && go build -o umbra-wa .
 ```
 
-O shell inicia o bridge sozinho. Na primeira vez, leia o QR code na aba. A sessão e as mensagens ficam só no seu PC, em `~/.local/state/umbra/wa/`, e a mídia em `~/.cache/umbra/wa/`.
+O shell inicia o bridge sozinho. Na primeira vez, leia o QR code na aba (WhatsApp › Aparelhos conectados). O histórico completo vem do celular aos poucos, e rolar até o topo de uma conversa busca mensagens mais antigas.
+
+Daqui dá para enviar texto e figurinhas; fotos e áudios só chegam. Conversas silenciadas ou arquivadas não notificam. A sessão e as mensagens ficam só no seu PC, em `~/.local/state/umbra/wa/`, e a mídia em `~/.cache/umbra/wa/`.
 
 ## Instagram
 
@@ -68,19 +70,28 @@ A aba usa `bridge/ig`, também **não oficial** (instagrapi). O risco é maior q
 cd bridge/ig && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
-Para diminuir o risco, o bridge busca mensagens a cada 45 s (30 s com uma conversa aberta), guarda a sessão em vez de logar de novo, nunca salva a senha e para por 15 minutos se o Instagram pedir. Use a internet de sempre, sem VPN, e só leia e responda. A sessão fica em `~/.local/state/umbra/ig/`.
+Entre pela aba com usuário e senha. Se a conta tiver verificação em duas etapas, ou se o Instagram mandar um código, aparece um campo para ele ali mesmo. A senha vai direto para o Instagram e não é guardada; só a sessão fica salva, em `~/.local/state/umbra/ig/`, e é reaproveitada quando o shell reinicia, sem novo login. Para sair, use "Sair de @usuário" no fim da lista.
+
+Para diminuir o risco:
+- o bridge busca mensagens a cada ~45 s (~30 s com uma conversa aberta), com um intervalo aleatório;
+- se o Instagram pedir para esperar, ele para por 15 minutos e avisa na aba;
+- ele não segue, não curte e não manda nada sozinho;
+- use a internet de sempre, sem VPN.
+
+Por isso as mensagens podem levar até ~45 s para aparecer. Daqui só dá para enviar texto. Fotos temporárias aparecem só como aviso, para ver no app.
 
 ## Requisitos
 
 - **Base:** Hyprland com config em Lua, Quickshell 0.3 e illogical-impulse (atalhos e alguns scripts).
 - **Fontes:** Space Grotesk, JetBrains Mono Nerd Font e Material Symbols Rounded.
 - **Programas:**
-  - `python3` e `brightnessctl`;
+  - `python3`, `brightnessctl` e `notify-send` (libnotify);
   - `qalc` (contas na busca);
   - `fuzzel` e `cliphist` (clipboard e emoji);
   - `hyprshot` (recorte);
   - ImageMagick (wallpapers);
-  - `docker`, `go` e `python3-venv`, se for usar as abas Docker, WhatsApp e Instagram.
+  - `qt6-multimedia` e `qt6-imageformats` (áudios e figurinhas);
+  - `docker` e `go`, se for usar as abas Docker e WhatsApp.
 
 ## Instalação
 
