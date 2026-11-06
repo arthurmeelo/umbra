@@ -251,6 +251,11 @@ PanelWindow {
                                         count: Tasks.pending
                                     },
                                     {
+                                        id: "whatsapp",
+                                        label: "WhatsApp",
+                                        count: WhatsApp.unread
+                                    },
+                                    {
                                         id: "docker",
                                         label: "Docker",
                                         count: Docker.running
@@ -264,7 +269,11 @@ PanelWindow {
                                     implicitHeight: 28
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: side.tab = modelData.id
+                                    onClicked: {
+                                        side.tab = modelData.id;
+                                        if (modelData.id === "whatsapp")
+                                            Ui.panelPinned = true;
+                                    }
                                     Label {
                                         id: tabLabel
                                         anchors.verticalCenter: parent.verticalCenter
@@ -343,6 +352,12 @@ PanelWindow {
 
                         TaskList {
                             visible: side.tab === "tasks"
+                            Layout.fillWidth: true
+                            Layout.topMargin: 6
+                        }
+
+                        WhatsAppView {
+                            visible: side.tab === "whatsapp"
                             Layout.fillWidth: true
                             Layout.topMargin: 6
                         }
