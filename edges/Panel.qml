@@ -41,7 +41,7 @@ PanelWindow {
     }
     WlrLayershell.namespace: "umbra-panel"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: !open ? WlrKeyboardFocus.None : Ui.panelPinned ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     onOpenChanged: if (open)
         Notifs.markRead()

@@ -27,7 +27,7 @@ PanelWindow {
     }
     WlrLayershell.namespace: "umbra-dev"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: !open ? WlrKeyboardFocus.None : Ui.devPinned ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     Binding {
         target: Docker
@@ -188,7 +188,7 @@ PanelWindow {
     MouseArea {
         id: strip
         x: 0
-        width: 160 + Theme.frameRadius
+        width: Math.min(root.width, (root.modelData.width - Math.min(root.modelData.width - 2 * Theme.frameRadius - 24, 900)) / 2)
         height: Hyprland.monitorFor(root.modelData)?.activeWorkspace?.hasFullscreen ? 0 : 3
         enabled: !root.open
         hoverEnabled: true
