@@ -31,6 +31,8 @@ Singleton {
     }
     function login(user, password) {
         error = "";
+        reason = "";
+        state = "connecting";
         request({
             t: "login",
             user: user,
@@ -38,6 +40,7 @@ Singleton {
         });
     }
     function sendCode(code) {
+        state = "connecting";
         request({
             t: "code",
             code: code
