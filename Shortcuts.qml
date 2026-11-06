@@ -9,7 +9,7 @@ Scope {
     readonly property string hyprScripts: Quickshell.env("HOME") + "/.config/hypr/hyprland/scripts"
     readonly property string iiScripts: Quickshell.env("HOME") + "/.config/quickshell/ii/scripts"
     readonly property string scripts: Quickshell.shellDir + "/scripts"
-    property bool superClean: true
+    property bool superClean: false
 
     function bind(name, fn) {
         return shortcut.createObject(root, {
@@ -26,24 +26,30 @@ Scope {
         }
     }
 
-    GlobalShortcut {
-        name: "searchToggleRelease"
-        onPressed: root.superClean = true
-        onReleased: {
-            if (root.superClean && !Ui.hudSeen)
-                Ui.run("pkill -x fuzzel || fuzzel");
-            root.superClean = true;
-        }
-    }
+    readonly property var comboEvents: ["workspacev2", "focusedmonv2", "openwindow", "closewindow", "movewindowv2", "activewindowv2", "activespecialv2", "openlayer", "fullscreen", "changefloatingmode", "submap"]
+
     GlobalShortcut {
         name: "workspaceNumber"
-        onPressed: Ui.superHeld = true
-        onReleased: Ui.superHeld = false
+        onPressed: {
+            if (Ui.superHeld)
+                return;
+            root.superClean = true;
+            Ui.superHeld = true;
+        }
+        onReleased: {
+            if (!Ui.superHeld)
+                return;
+            Ui.superHeld = false;
+            if (root.superClean && !Ui.hudSeen)
+                Ui.run("pkill -x fuzzel || fuzzel");
+            root.superClean = false;
+        }
     }
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            root.superClean = false;
+            if (root.comboEvents.includes(event.name))
+                root.superClean = false;
         }
     }
 
