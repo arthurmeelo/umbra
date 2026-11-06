@@ -98,7 +98,7 @@ ColumnLayout {
             font.weight: Font.Normal
         }
         Label {
-            visible: !!Instagram.reason && Instagram.state === "loggedout"
+            visible: !!Instagram.reason && (Instagram.state === "loggedout" || Instagram.state === "offline")
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter

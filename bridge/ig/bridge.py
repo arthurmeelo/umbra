@@ -64,16 +64,11 @@ class Bridge:
             return self.set_state("loggedout")
         try:
             self.cl.load_settings(SESSION)
-            self.cl.login(ACCOUNT.read_text().strip())
-            self.save()
-            self.set_state("ready", user=self.cl.username)
-            self.wake.set()
-        except (LoginRequired, BadPassword):
-            self.set_state("loggedout", reason="A sessão expirou, entre de novo")
-        except (ChallengeRequired, TwoFactorRequired):
-            self.set_state("loggedout", reason="O Instagram pediu verificação, entre de novo")
-        except Exception as e:
-            self.set_state("offline", reason=str(e))
+        except Exception:
+            return self.set_state("loggedout", reason="A sessão salva não abriu, entre de novo")
+        self.cl.username = ACCOUNT.read_text().strip()
+        self.set_state("ready", user=self.cl.username)
+        self.wake.set()
 
     def login(self, user, password, code=""):
         try:
@@ -117,6 +112,8 @@ class Bridge:
             self.set_state("ready", user=self.cl.username, paused=int(self.paused_until))
         except LoginRequired:
             self.set_state("loggedout", reason="A sessão expirou, entre de novo")
+        except (ChallengeRequired, TwoFactorRequired):
+            self.set_state("loggedout", reason="O Instagram pediu verificação: confirme no app e entre de novo")
         except Exception as e:
             self.broadcast({"t": "error", "error": str(e)[:200]})
         return None
