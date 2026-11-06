@@ -117,7 +117,9 @@ Por isso as mensagens podem levar até ~45 s para aparecer. Daqui só dá para e
 
 ```sh
 git clone https://github.com/arthurmeelo/umbra.git ~/.config/quickshell/umbra
-~/.config/quickshell/umbra/assets/gen-wallpapers.sh
+~/.config/quickshell/umbra/install.sh
 ```
+
+O `install.sh` (só Arch) instala os programas e fontes da lista acima com pacman e yay/paru, compila o bridge do WhatsApp, cria o ambiente do Instagram e gera os wallpapers. Ele não instala o Hyprland nem o illogical-impulse.
 
 Em `~/.config/hypr/custom/variables.lua`, coloque `hl.env("qsConfig", "umbra")` e reinicie o shell. Para voltar, troque para `"ii"`.

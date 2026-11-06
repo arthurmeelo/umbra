@@ -144,7 +144,7 @@ Singleton {
         onTriggered: gitProc.running = true
     }
     Timer {
-        running: root.watching && root.ghAvailable
+        running: root.watching
         repeat: true
         triggeredOnStart: true
         interval: 120000
@@ -177,8 +177,9 @@ Singleton {
         readonly property string fields: "... on PullRequest { number title url isDraft repository { nameWithOwner } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }"
         command: ["sh", "-c", 'command -v gh >/dev/null || exit 127; exec gh "$@"', "sh", "api", "graphql", "-f", `query={ viewer { pullRequests(states: OPEN, first: 15, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ${fields} } } } search(type: ISSUE, query: "is:pr is:open review-requested:@me", first: 15) { nodes { ${fields} } } }`]
         onExited: code => {
+            root.ghAvailable = code !== 127;
             if (code === 127)
-                root.ghAvailable = false;
+                return;
             else if (code !== 0)
                 root.ghError = "Rode gh auth login no terminal";
         }
