@@ -59,8 +59,17 @@ PanelWindow {
         precision: SystemClock.Minutes
     }
 
+    readonly property bool wantsGrab: open && Ui.panelPinned
+    property bool grabbing: false
+    onWantsGrabChanged: wantsGrab ? grabDelay.restart() : (grabDelay.stop(), grabbing = false)
+    Timer {
+        id: grabDelay
+        interval: 250
+        onTriggered: root.grabbing = root.wantsGrab
+    }
+
     HyprlandFocusGrab {
-        active: root.open && Ui.panelPinned
+        active: root.grabbing
         windows: [root]
         onCleared: Ui.closePanel()
     }
