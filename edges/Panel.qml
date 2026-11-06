@@ -220,20 +220,71 @@ PanelWindow {
                     }
 
                     ColumnLayout {
+                        id: side
+                        property string tab: "notifs"
+
                         Layout.alignment: Qt.AlignTop
                         Layout.fillWidth: true
                         spacing: 8
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Label {
+                            spacing: 18
+
+                            Repeater {
+                                model: [
+                                    {
+                                        id: "notifs",
+                                        label: "Notificações",
+                                        count: Notifs.history.length
+                                    },
+                                    {
+                                        id: "tasks",
+                                        label: "Tarefas",
+                                        count: Tasks.pending
+                                    }
+                                ]
+                                MouseArea {
+                                    id: tab
+                                    required property var modelData
+                                    readonly property bool selected: side.tab === modelData.id
+                                    implicitWidth: tabLabel.implicitWidth + count.implicitWidth + 6
+                                    implicitHeight: 28
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: side.tab = modelData.id
+                                    Label {
+                                        id: tabLabel
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: tab.modelData.label
+                                        font.pixelSize: Theme.textMd
+                                        font.weight: tab.selected ? Font.DemiBold : Font.Normal
+                                        color: tab.selected ? Theme.text : tab.containsMouse ? Theme.subtext : Theme.muted
+                                    }
+                                    Label {
+                                        id: count
+                                        anchors.left: tabLabel.right
+                                        anchors.leftMargin: 6
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: tab.modelData.count > 0
+                                        text: tab.modelData.count
+                                        font.family: Theme.mono
+                                        font.pixelSize: Theme.textXs
+                                        color: tab.selected ? Theme.accent : Theme.muted
+                                    }
+                                    Light {
+                                        anchors.top: parent.bottom
+                                        width: parent.width
+                                        height: 8
+                                        strength: tab.selected ? 1 : 0
+                                    }
+                                }
+                            }
+                            Item {
                                 Layout.fillWidth: true
-                                text: "Notificações"
-                                font.pixelSize: Theme.textMd
-                                font.weight: Font.DemiBold
                             }
                             MouseArea {
-                                visible: Notifs.history.length > 0
+                                visible: side.tab === "notifs" && Notifs.history.length > 0
                                 implicitWidth: clear.implicitWidth
                                 implicitHeight: 24
                                 hoverEnabled: true
@@ -248,26 +299,40 @@ PanelWindow {
                                 }
                             }
                         }
-                        Label {
-                            visible: Notifs.history.length === 0
+
+                        ColumnLayout {
+                            visible: side.tab === "notifs"
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 80
-                            horizontalAlignment: Text.AlignHCenter
-                            text: "Nada por aqui"
-                            color: Theme.muted
-                            font.pixelSize: Theme.textSm
-                            font.weight: Font.Normal
-                        }
-                        Repeater {
-                            model: ScriptModel {
-                                values: Notifs.history.slice(0, 20)
-                            }
-                            NotificationCard {
-                                required property var modelData
+                            Layout.topMargin: 6
+                            spacing: 8
+
+                            Label {
+                                visible: Notifs.history.length === 0
                                 Layout.fillWidth: true
-                                notif: modelData
-                                compact: true
+                                Layout.preferredHeight: 80
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Nada por aqui"
+                                color: Theme.muted
+                                font.pixelSize: Theme.textSm
+                                font.weight: Font.Normal
                             }
+                            Repeater {
+                                model: ScriptModel {
+                                    values: Notifs.history.slice(0, 20)
+                                }
+                                NotificationCard {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    notif: modelData
+                                    compact: true
+                                }
+                            }
+                        }
+
+                        TaskList {
+                            visible: side.tab === "tasks"
+                            Layout.fillWidth: true
+                            Layout.topMargin: 6
                         }
                     }
                 }

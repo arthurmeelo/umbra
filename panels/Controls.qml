@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Networking
 import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
 import qs.config
 import qs.services
 import qs.widgets
@@ -69,6 +70,85 @@ ColumnLayout {
             subtitle: Ui.nightLight ? "4000 K" : "Desligada"
             active: Ui.nightLight
             onToggled: Ui.nightLight = !Ui.nightLight
+        }
+    }
+
+    Rectangle {
+        id: profiles
+        readonly property var options: [
+            {
+                value: PowerProfile.PowerSaver,
+                icon: "energy_savings_leaf",
+                label: "Economia"
+            },
+            {
+                value: PowerProfile.Balanced,
+                icon: "balance",
+                label: "Equilíbrio"
+            },
+            {
+                value: PowerProfile.Performance,
+                icon: "bolt",
+                label: "Desempenho"
+            }
+        ].filter(o => o.value !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
+        readonly property int current: options.findIndex(o => o.value === PowerProfiles.profile)
+
+        Layout.fillWidth: true
+        implicitHeight: 40
+        radius: Theme.radiusSm + 4
+        color: Theme.alpha(Theme.text, 0.045)
+
+        Rectangle {
+            visible: profiles.current >= 0
+            x: 4 + profiles.current * (profiles.width - 8) / profiles.options.length
+            y: 4
+            width: (profiles.width - 8) / profiles.options.length
+            height: parent.height - 8
+            radius: Theme.radiusSm
+            color: Theme.alpha(Theme.accent, 0.16)
+            border.width: 1
+            border.color: Theme.alpha(Theme.accent, 0.45)
+            Behavior on x {
+                NumberAnimation {
+                    duration: Theme.normal
+                    easing.type: Easing.OutExpo
+                }
+            }
+        }
+
+        Row {
+            anchors.fill: parent
+            anchors.margins: 4
+            Repeater {
+                model: profiles.options
+                MouseArea {
+                    id: opt
+                    required property var modelData
+                    required property int index
+                    readonly property bool selected: profiles.current === index
+                    width: parent.width / profiles.options.length
+                    height: parent.height
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: PowerProfiles.profile = modelData.value
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Icon {
+                            text: opt.modelData.icon
+                            size: 16
+                            filled: opt.selected
+                            color: opt.selected ? Theme.accent : opt.containsMouse ? Theme.text : Theme.subtext
+                        }
+                        Label {
+                            text: opt.modelData.label
+                            font.pixelSize: Theme.textXs
+                            color: opt.selected ? Theme.text : Theme.subtext
+                        }
+                    }
+                }
+            }
         }
     }
 
