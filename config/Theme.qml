@@ -16,9 +16,11 @@ Singleton {
     readonly property color muted: "#6b675f"
     property color accent: "#d9a066"
     property bool blur: true
+    property real windowOpacity: 0.88
     readonly property color accentInk: 0.2126 * accent.r + 0.7152 * accent.g + 0.0722 * accent.b > 0.45 ? Qt.darker(accent, 8.3) : "#f6ece4"
     readonly property var presets: ["#d9a066", "#e07a5f", "#d58ba6", "#a99bdc", "#7fa7d9", "#6fbfb3", "#a8c46a", "#d4cfc4"]
     readonly property color red: "#d27a6e"
+    readonly property color yellow: "#d9b56a"
     readonly property color green: "#9db58a"
     readonly property string font: "Space Grotesk"
     readonly property string mono: "JetBrainsMono Nerd Font"
@@ -34,8 +36,8 @@ Singleton {
     readonly property int normal: 240
     readonly property int slow: 420
 
-    function setTheme(accentHex, blurOn) {
-        Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "--accent", accentHex, "--blur", blurOn ? "on" : "off"]);
+    function setTheme(accentHex, blurOn, opacity) {
+        Quickshell.execDetached(["python3", "-I", Quickshell.shellDir + "/scripts/theme.py", "--accent", accentHex, "--blur", blurOn ? "on" : "off", "--opacity", (opacity ?? windowOpacity).toFixed(2)]);
     }
 
     function alpha(c, a) {
@@ -54,6 +56,8 @@ Singleton {
                     root.accent = t.accent;
 
                 root.blur = t.blur !== false;
+                if (t.opacity >= 0.5 && t.opacity <= 1)
+                    root.windowOpacity = t.opacity;
             } catch (e) {
             }
         }

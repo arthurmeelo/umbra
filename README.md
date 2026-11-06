@@ -9,7 +9,7 @@ Não há barra. A tela é tratada como um objeto físico, com cantos arredondado
 | Borda | Luz |
 |---|---|
 | Topo | Um segmento por workspace do monitor: o ativo fica longo e âmbar, os ocupados acesos fracos e os vazios quase apagados. Um ponto no canto direito indica notificações não lidas (vermelho quando alguma é crítica). |
-| Esquerda | Bateria, subindo da base. Respira devagar enquanto carrega e fica vermelha abaixo de 15%. |
+| Esquerda | Bateria, subindo da base. Respira devagar enquanto carrega fica amarela a 40% e vermelha a 20%. |
 | Direita | Volume em repouso. Acende com o número quando o volume ou o brilho muda; isso substitui o OSD. |
 | Base | Progresso da mídia tocando. |
 
@@ -36,9 +36,9 @@ Super (toque) → launcher · Super (segurar) → legendas · Super+N → painel
 
 ## Tema
 
-No painel, a seção **Aparência** tem oito cores prontas, um conta-gotas para digitar qualquer `#rrggbb` e o interruptor **Blur nas janelas**. A escolha fica em `~/.local/state/umbra/theme.json`, e `scripts/theme.py` gera a partir dela as cores de Hyprland (`custom/umbra-theme.lua`), Kitty, fuzzel, hyprlock, GTK 3/4 e KDE, recarregando cada um. Pelo terminal: `python3 scripts/theme.py --accent '#7fa7d9' --blur off`.
+No painel, a seção **Aparência** tem oito cores prontas, um conta-gotas para digitar qualquer `#rrggbb` e o interruptor **Janelas transparentes**, com um controle de transparência (0–50%). A escolha fica em `~/.local/state/umbra/theme.json`, e `scripts/theme.py` gera a partir dela as cores de Hyprland (`custom/umbra-theme.lua`), Kitty, fuzzel, hyprlock, GTK 3/4 e KDE, recarregando cada um. Pelo terminal: `python3 scripts/theme.py --accent '#7fa7d9' --blur off`.
 
-O shell e os wallpapers Umbra seguem a cor na hora: o wallpaper é recolorido na GPU, sem regenerar a imagem. Com o blur desligado, as janelas ficam sem blur e o Kitty fica opaco; o blur dos elementos do shell continua.
+O shell e os wallpapers Umbra seguem a cor na hora: o wallpaper é recolorido na GPU, sem regenerar a imagem. Ligado, as janelas ficam translúcidas com blur (o Kitty deixa só o fundo transparente, então o texto continua nítido; tela cheia e players de vídeo ficam opacos). Desligado, tudo fica opaco e sem blur; o blur dos elementos do shell continua.
 
 ## Wallpapers
 

@@ -11,7 +11,8 @@ Scope {
 
     readonly property UPowerDevice battery: UPower.displayDevice
     readonly property bool charging: battery?.state === UPowerDeviceState.Charging
-    readonly property bool lowBattery: (battery?.percentage ?? 1) <= 0.15 && !charging
+    readonly property bool lowBattery: (battery?.percentage ?? 1) <= 0.2 && !charging
+    readonly property bool midBattery: (battery?.percentage ?? 1) <= 0.4 && !charging
 
     property string level: "volume"
     property bool levelActive: false
@@ -66,8 +67,8 @@ Scope {
         modelData: root.modelData
         visible: root.battery?.isLaptopBattery ?? false
         value: root.battery?.percentage ?? 0
-        lightColor: root.lowBattery ? Theme.red : root.charging ? Theme.green : Theme.accent
-        strength: root.lowBattery ? 0.9 : 0.45
+        lightColor: root.lowBattery ? Theme.red : root.midBattery ? Theme.yellow : root.charging ? Theme.green : Theme.accent
+        strength: root.lowBattery ? 0.9 : root.midBattery ? 0.65 : 0.45
         breathing: root.charging || root.lowBattery
         tag: Math.round((root.battery?.percentage ?? 0) * 100) + "%" + (root.charging ? " ↑" : "")
         tagShown: Ui.hudShown

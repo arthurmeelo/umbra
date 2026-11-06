@@ -250,7 +250,7 @@ ColumnLayout {
                 Label {
                     id: blurLabel
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Blur nas janelas"
+                    text: "Janelas transparentes"
                     color: blurToggle.containsMouse ? Theme.text : Theme.subtext
                     font.pixelSize: Theme.textXs
                 }
@@ -326,6 +326,38 @@ ColumnLayout {
                 icon: "colorize"
                 iconColor: look.custom ? Theme.accent : Theme.subtext
                 onClicked: look.custom = !look.custom
+            }
+        }
+
+        RowLayout {
+            visible: Theme.blur
+            Layout.fillWidth: true
+            spacing: 10
+            Icon {
+                text: "opacity"
+                size: 16
+                color: Theme.subtext
+            }
+            Slider {
+                id: opacitySlider
+                Layout.fillWidth: true
+                value: (1 - Theme.windowOpacity) / 0.5
+                onMoved: v => {
+                    value = v;
+                    applyOpacity.restart();
+                }
+                Timer {
+                    id: applyOpacity
+                    interval: 350
+                    onTriggered: Theme.setTheme(Theme.accent.toString(), true, 1 - opacitySlider.value * 0.5)
+                }
+            }
+            Label {
+                Layout.preferredWidth: 30
+                horizontalAlignment: Text.AlignRight
+                text: Math.round(opacitySlider.value * 50) + "%"
+                color: Theme.subtext
+                font.pixelSize: Theme.textXs
             }
         }
 
