@@ -204,6 +204,166 @@ ColumnLayout {
         }
     }
 
+    ColumnLayout {
+        id: look
+        property bool custom: false
+
+        Layout.fillWidth: true
+        spacing: 10
+
+        RowLayout {
+            Layout.fillWidth: true
+            Label {
+                Layout.fillWidth: true
+                text: "Aparência"
+                color: Theme.subtext
+                font.pixelSize: Theme.textXs
+            }
+            MouseArea {
+                id: blurToggle
+                implicitWidth: blurLabel.implicitWidth + 44
+                implicitHeight: 24
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Theme.setTheme(Theme.accent.toString(), !Theme.blur)
+                Label {
+                    id: blurLabel
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Blur nas janelas"
+                    color: blurToggle.containsMouse ? Theme.text : Theme.subtext
+                    font.pixelSize: Theme.textXs
+                }
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 32
+                    height: 18
+                    radius: 9
+                    color: Theme.blur ? Theme.accent : Theme.raised
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.fast
+                        }
+                    }
+                    Rectangle {
+                        x: Theme.blur ? parent.width - width - 3 : 3
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 12
+                        height: 12
+                        radius: 6
+                        color: Theme.blur ? Theme.accentInk : Theme.subtext
+                        Behavior on x {
+                            NumberAnimation {
+                                duration: Theme.normal
+                                easing.type: Easing.OutExpo
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Row {
+            spacing: 8
+            Repeater {
+                model: Theme.presets
+                MouseArea {
+                    id: swatch
+                    required property string modelData
+                    readonly property bool selected: Qt.colorEqual(Theme.accent, modelData)
+                    width: 26
+                    height: 26
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: Theme.setTheme(modelData, Theme.blur)
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: swatch.selected || swatch.containsMouse ? 26 : 20
+                        height: width
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: swatch.selected ? 1.5 : 0
+                        border.color: swatch.modelData
+                        Behavior on width {
+                            NumberAnimation {
+                                duration: Theme.fast
+                            }
+                        }
+                    }
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 18
+                        height: 18
+                        radius: 9
+                        color: swatch.modelData
+                    }
+                }
+            }
+            IconButton {
+                size: 26
+                iconSize: 16
+                icon: "colorize"
+                iconColor: look.custom ? Theme.accent : Theme.subtext
+                onClicked: look.custom = !look.custom
+            }
+        }
+
+        Rectangle {
+            visible: look.custom
+            Layout.fillWidth: true
+            implicitHeight: 34
+            radius: Theme.radiusSm
+            color: Theme.alpha(Theme.text, 0.045)
+            border.width: 1
+            border.color: hex.acceptableInput ? Theme.alpha(Theme.accent, 0.6) : Theme.line
+
+            Rectangle {
+                id: preview
+                anchors.left: parent.left
+                anchors.leftMargin: 9
+                anchors.verticalCenter: parent.verticalCenter
+                width: 16
+                height: 16
+                radius: 8
+                color: hex.acceptableInput ? "#" + hex.text : Theme.accent
+            }
+            Label {
+                id: hash
+                anchors.left: preview.right
+                anchors.leftMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                text: "#"
+                font.family: Theme.mono
+                font.pixelSize: Theme.textSm
+                color: Theme.muted
+            }
+            TextInput {
+                id: hex
+                anchors {
+                    left: hash.right
+                    leftMargin: 2
+                    right: parent.right
+                    rightMargin: 10
+                    verticalCenter: parent.verticalCenter
+                }
+                maximumLength: 6
+                validator: RegularExpressionValidator {
+                    regularExpression: /[0-9a-fA-F]{6}/
+                }
+                color: Theme.text
+                selectionColor: Theme.alpha(Theme.accent, 0.4)
+                font.family: Theme.mono
+                font.pixelSize: Theme.textSm
+                onVisibleChanged: if (visible) {
+                    text = Theme.accent.toString().slice(1);
+                    forceActiveFocus();
+                    selectAll();
+                }
+                onAccepted: Theme.setTheme("#" + text, Theme.blur)
+            }
+        }
+    }
+
     Component {
         id: wifiList
         WifiList {}

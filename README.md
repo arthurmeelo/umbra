@@ -34,6 +34,12 @@ Paleta: grafite `#0e0f11`–`#2e3137`, tinta `#e8e2d6` / `#a39d92` / `#6b675f` e
 
 Super (toque) → launcher · Super (segurar) → legendas · Super+N → painel · Ctrl+Alt+Del → energia · Super+V → clipboard · Super+. → emoji · Super+Shift+S → recorte · Ctrl+Super+T → escolher wallpaper · Ctrl+Super+Alt+T → wallpaper aleatório · Ctrl+Super+R → reiniciar o shell · Ctrl+Super+P → voltar ao ii.
 
+## Tema
+
+No painel, a seção **Aparência** tem oito cores prontas, um conta-gotas para digitar qualquer `#rrggbb` e o interruptor **Blur nas janelas**. A escolha fica em `~/.local/state/umbra/theme.json`, e `scripts/theme.py` gera a partir dela as cores de Hyprland (`custom/umbra-theme.lua`), Kitty, fuzzel, hyprlock, GTK 3/4 e KDE, recarregando cada um. Pelo terminal: `python3 scripts/theme.py --accent '#7fa7d9' --blur off`.
+
+O shell e os wallpapers Umbra seguem a cor na hora: o wallpaper é recolorido na GPU, sem regenerar a imagem. Com o blur desligado, as janelas ficam sem blur e o Kitty fica opaco; o blur dos elementos do shell continua.
+
 ## Wallpapers
 
 `assets/gen-wallpapers.sh` gera os wallpapers (ImageMagick) em `assets/wallpapers/`, que não é versionado. `scripts/wallpaper.sh pick|random|set <arquivo>` grava a escolha em `~/.local/state/umbra/wallpaper`, e o shell recarrega na hora.
