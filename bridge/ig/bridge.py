@@ -40,6 +40,7 @@ class Bridge:
         self.pending = None
         self.threads = []
         self.last_seen = {}
+        self.cache = {}
         self.open_id = ""
         self.paused_until = 0
         self.wake = threading.Event()
@@ -97,7 +98,7 @@ class Bridge:
         self.cl = Client()
         self.cl.delay_range = [1, 3]
         self.cl.challenge_code_handler = self.wait_code
-        self.threads, self.last_seen = [], {}
+        self.threads, self.last_seen, self.cache = [], {}, {}
         self.broadcast({"t": "threads", "threads": []})
         self.set_state("loggedout")
 
@@ -177,13 +178,16 @@ class Bridge:
         return " · ".join(s for s in (label, msg["text"]) if s)
 
     def poll_inbox(self):
-        threads = self.guarded(lambda: self.cl.direct_threads(amount=20, thread_message_limit=1))
+        threads = self.guarded(lambda: self.cl.direct_threads(amount=20, thread_message_limit=10))
         if threads is None:
             return
         out, first = [], not self.last_seen
         for th in threads:
             names = self.names(th)
-            last = self.message(th.messages[0], names) if th.messages else None
+            msgs = [self.message(m, names) for m in reversed(th.messages)]
+            last = msgs[-1] if msgs else None
+            merged = {m["id"]: m for m in self.cache.get(th.id, []) + msgs}
+            self.cache[th.id] = sorted(merged.values(), key=lambda m: m["time"])[-40:]
             name = th.thread_title or ", ".join(names.values()) or "Instagram"
             mine = th.last_seen_at.get(str(self.cl.user_id))
             unread = bool(last and not last["fromMe"] and (mine is None or last["time"] > mine.timestamp.timestamp()))
@@ -212,6 +216,7 @@ class Bridge:
             return
         names = self.names(th)
         msgs = [self.message(m, names) for m in reversed(th.messages)]
+        self.cache[thread_id] = msgs
         self.broadcast({"t": "messages", "thread": thread_id, "messages": msgs})
         if msgs:
             self.last_seen[thread_id] = msgs[-1]["id"]
@@ -258,6 +263,8 @@ class Bridge:
                 threading.Thread(target=self.login, args=(user, password, code), daemon=True).start()
         elif t == "open":
             self.open_id = req.get("thread", "")
+            if self.open_id in self.cache:
+                self.write(conn, {"t": "messages", "thread": self.open_id, "messages": self.cache[self.open_id]})
             if self.open_id:
                 threading.Thread(target=self.poll_thread, args=(self.open_id, True), daemon=True).start()
         elif t == "close":
