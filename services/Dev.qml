@@ -15,10 +15,6 @@ Singleton {
     property var procs: []
     property var ports: []
     property var repos: []
-    property bool ghAvailable: true
-    property string ghError: ""
-    property var prs: []
-    property var reviews: []
     property var lastCpu: null
 
     function gib(bytes) {
@@ -100,26 +96,6 @@ Singleton {
         }).sort((a, b) => b.time - a.time);
     }
 
-    function parseGh(text) {
-        let data;
-        try {
-            data = JSON.parse(text).data;
-        } catch (e) {
-            ghError = "Não deu para ler o GitHub";
-            return;
-        }
-        ghError = "";
-        const pr = n => ({
-                repo: n.repository.nameWithOwner,
-                number: n.number,
-                title: n.title,
-                url: n.url,
-                draft: n.isDraft,
-                checks: n.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state ?? ""
-            });
-        prs = data.viewer.pullRequests.nodes.map(pr);
-        reviews = data.search.nodes.filter(n => n.url).map(pr);
-    }
 
     Timer {
         id: refresh
@@ -143,13 +119,6 @@ Singleton {
         interval: 30000
         onTriggered: gitProc.running = true
     }
-    Timer {
-        running: root.watching
-        repeat: true
-        triggeredOnStart: true
-        interval: 120000
-        onTriggered: ghProc.running = true
-    }
 
     Process {
         id: statProc
@@ -170,22 +139,6 @@ Singleton {
         command: ["sh", "-c", 'find "$HOME/Projects" -maxdepth 3 -name .git -prune -print0 | while IFS= read -r -d "" g; do d=${g%/.git}; printf "%s\\t%s\\t%s\\t%s\\t%s\\n" "$d" "$(git -C "$d" branch --show-current)" "$(git -C "$d" status --porcelain 2>/dev/null | wc -l)" "$(git -C "$d" rev-list --count "@{u}..HEAD" 2>/dev/null || echo -)" "$(git -C "$d" log -1 --format=%ct 2>/dev/null)"; done']
         stdout: StdioCollector {
             onStreamFinished: root.parseRepos(text)
-        }
-    }
-    Process {
-        id: ghProc
-        readonly property string fields: "... on PullRequest { number title url isDraft repository { nameWithOwner } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }"
-        command: ["sh", "-c", 'command -v gh >/dev/null || exit 127; exec gh "$@"', "sh", "api", "graphql", "-f", `query={ viewer { pullRequests(states: OPEN, first: 15, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ${fields} } } } search(type: ISSUE, query: "is:pr is:open review-requested:@me", first: 15) { nodes { ${fields} } } }`]
-        onExited: code => {
-            root.ghAvailable = code !== 127;
-            if (code === 127)
-                return;
-            else if (code !== 0)
-                root.ghError = "Rode gh auth login no terminal";
-        }
-        stdout: StdioCollector {
-            onStreamFinished: if (text)
-                root.parseGh(text)
         }
     }
 }

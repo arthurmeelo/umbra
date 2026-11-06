@@ -30,7 +30,14 @@ Encoste o mouse no canto superior esquerdo ou aperte Super+D. Em cima ficam CPU,
 - **Docker:** containers por projeto, com iniciar/parar, reiniciar, logs e shell.
 - **Portas:** servidores escutando, com abrir no navegador e encerrar o processo.
 - **Projetos:** repositórios em `~/Projects`, com branch, arquivos alterados e commits sem push. Clicar abre no VS Code; o outro botão abre um terminal na pasta.
-- **GitHub:** seus PRs abertos e os que pedem sua revisão, com o estado dos checks. Precisa do `gh` logado (`gh auth login`).
+- **GitHub:** seu perfil com o mapa de contribuições dos últimos 6 meses, o total do ano e a sequência de dias. Embaixo:
+  - **Inbox:** notificações do GitHub, que abrem e marcam como lidas. As novas chegam como notificação no desktop, mesmo com o painel fechado.
+  - **Actions:** últimos workflows dos seus repos, com botão para rodar de novo o que falhou.
+  - **PRs:** os seus e os que pedem sua revisão, com checks e estado da revisão.
+  - **Issues:** as atribuídas a você.
+  - **Repos:** os mais recentes, com estrelas, issues, PRs, linguagem e o CI da branch principal.
+
+  Precisa do `gh` logado (`gh auth login`).
 - **Processos:** os que mais usam CPU, com botão para encerrar.
 
 Ele fecha do mesmo jeito que o painel de cima.

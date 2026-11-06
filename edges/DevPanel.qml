@@ -38,6 +38,12 @@ PanelWindow {
         when: root.open
     }
     Binding {
+        target: GitHub
+        property: "watching"
+        value: true
+        when: root.open
+    }
+    Binding {
         target: Dev
         property: "watching"
         value: true
@@ -304,7 +310,7 @@ PanelWindow {
                                 {
                                     id: "github",
                                     label: "GitHub",
-                                    count: Dev.prs.length + Dev.reviews.length
+                                    count: GitHub.attention
                                 },
                                 {
                                     id: "procs",
@@ -430,36 +436,10 @@ PanelWindow {
                         }
                     }
 
-                    ColumnLayout {
+                    GitHubView {
                         visible: Ui.devTab === "github"
                         Layout.fillWidth: true
                         Layout.topMargin: 6
-                        spacing: 2
-                        Empty {
-                            visible: !Dev.ghAvailable || Dev.ghError !== "" || (Dev.prs.length + Dev.reviews.length) === 0
-                            text: !Dev.ghAvailable ? "Instale o github-cli e rode gh auth login" : Dev.ghError || "Nenhum PR aberto"
-                        }
-                        Repeater {
-                            model: Dev.ghAvailable ? [...Dev.reviews.map(p => Object.assign({
-                                        review: true
-                                    }, p)), ...Dev.prs] : []
-                            DevRow {
-                                required property var modelData
-                                title: (modelData.review ? "revisar · " : "") + modelData.title
-                                detail: [`${modelData.repo}#${modelData.number}`, modelData.draft ? "rascunho" : "", ({
-                                            SUCCESS: "checks ok",
-                                            FAILURE: "checks falharam",
-                                            ERROR: "checks falharam",
-                                            PENDING: "checks rodando"
-                                        })[modelData.checks] ?? ""].filter(s => s).join("  ·  ")
-                                dot: modelData.checks === "SUCCESS" ? Theme.green : /FAILURE|ERROR/.test(modelData.checks) ? Theme.red : modelData.checks === "PENDING" ? Theme.yellow : modelData.review ? Theme.accent : Theme.line
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    Dev.openUrl(modelData.url);
-                                    Ui.closeDev();
-                                }
-                            }
-                        }
                     }
 
                     ColumnLayout {
