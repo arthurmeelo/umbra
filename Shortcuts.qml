@@ -56,6 +56,7 @@ Scope {
     Component.onCompleted: {
         bind("sidebarRightToggle", () => Ui.togglePanel());
         bind("mediaControlsToggle", () => Ui.togglePanel());
+        bind("devPanelToggle", () => Ui.toggleDev());
         bind("sessionToggle", () => Ui.powerMenuOpen = !Ui.powerMenuOpen);
         bind("lock", () => Ui.run("pidof hyprlock || hyprlock"));
         bind("overviewClipboardToggle", () => Ui.run("pkill -x fuzzel || cliphist list | fuzzel --match-mode fzf --dmenu --prompt '󰅌  ' | cliphist decode | wl-copy"));

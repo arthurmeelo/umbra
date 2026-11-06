@@ -148,12 +148,17 @@ PanelWindow {
         height: 3
         hoverEnabled: true
         onContainsMouseChanged: containsMouse ? dwell.restart() : dwell.stop()
-        onClicked: Ui.openPanel(root.modelData.name, true)
+        readonly property bool corner: mouseX < 160
+        onClicked: corner ? Ui.openDev(root.modelData.name, true) : Ui.openPanel(root.modelData.name, true)
     }
     Timer {
         id: dwell
         interval: 220
-        onTriggered: if (Ui.panelScreen !== root.modelData.name)
-            Ui.openPanel(root.modelData.name, false)
+        onTriggered: {
+            if (hot.corner && Ui.devScreen !== root.modelData.name)
+                Ui.openDev(root.modelData.name, false);
+            else if (!hot.corner && Ui.panelScreen !== root.modelData.name)
+                Ui.openPanel(root.modelData.name, false);
+        }
     }
 }

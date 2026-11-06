@@ -7,7 +7,7 @@ PanelWindow {
     required property var modelData
 
     screen: modelData
-    visible: Ui.panelScreen !== ""
+    visible: Ui.panelScreen !== "" || Ui.devScreen !== ""
     anchors {
         top: true
         bottom: true
@@ -23,6 +23,9 @@ PanelWindow {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
-        onPressed: Ui.closePanel()
+        onPressed: {
+            Ui.closePanel();
+            Ui.closeDev();
+        }
     }
 }

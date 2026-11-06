@@ -94,4 +94,7 @@ Scope {
     Panel {
         modelData: root.modelData
     }
+    DevPanel {
+        modelData: root.modelData
+    }
 }

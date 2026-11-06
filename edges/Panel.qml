@@ -47,13 +47,6 @@ PanelWindow {
     onOpenChanged: if (open)
         Notifs.markRead()
 
-    Binding {
-        target: Docker
-        property: "watching"
-        value: true
-        when: root.open
-    }
-
     SystemClock {
         id: clock
         precision: SystemClock.Minutes
@@ -289,11 +282,6 @@ PanelWindow {
                                         id: "instagram",
                                         label: "Instagram",
                                         count: Instagram.unread
-                                    },
-                                    {
-                                        id: "docker",
-                                        label: "Docker",
-                                        count: Docker.running
                                     }
                                 ]
                                 MouseArea {
@@ -401,12 +389,6 @@ PanelWindow {
 
                         InstagramView {
                             visible: Ui.panelTab === "instagram"
-                            Layout.fillWidth: true
-                            Layout.topMargin: 6
-                        }
-
-                        DockerList {
-                            visible: Ui.panelTab === "docker"
                             Layout.fillWidth: true
                             Layout.topMargin: 6
                         }

@@ -19,10 +19,21 @@ Encoste o mouse no topo, aperte Super+N ou toque em Super para abrir.
   - **Notificações** e **Tarefas**.
   - **WhatsApp:** conversas, arquivadas, fotos, vídeos, áudios, figurinhas (receber e enviar), foto de perfil, histórico e notificação com resposta rápida.
   - **Instagram:** Direct com conversas, fotos, vídeos, publicações compartilhadas, áudios, resposta e notificação.
-  - **Docker:** containers por projeto, com iniciar/parar, reiniciar, logs e shell.
 - **Aparência:** cor do tema e transparência das janelas.
 
 Aberto pelo mouse, o painel fecha quando o mouse sai. Aberto pelo Super, ou fixado com um clique (clicar num campo de texto também fixa), ele fecha clicando fora, com Esc ou alguns segundos depois do mouse sair, menos enquanto você digita.
+
+## Painel de dev
+
+Encoste o mouse no canto superior esquerdo ou aperte Super+D. Em cima ficam CPU, memória e disco; embaixo, as abas:
+
+- **Docker:** containers por projeto, com iniciar/parar, reiniciar, logs e shell.
+- **Portas:** servidores escutando, com abrir no navegador e encerrar o processo.
+- **Projetos:** repositórios em `~/Projects`, com branch, arquivos alterados e commits sem push. Clicar abre no VS Code; o outro botão abre um terminal na pasta.
+- **GitHub:** seus PRs abertos e os que pedem sua revisão, com o estado dos checks. Precisa do `gh` logado (`gh auth login`).
+- **Processos:** os que mais usam CPU, com botão para encerrar.
+
+Ele fecha do mesmo jeito que o painel de cima.
 
 ## Atalhos
 
@@ -31,6 +42,8 @@ Aberto pelo mouse, o painel fecha quando o mouse sai. Aberto pelo Super, ou fixa
 | Super (toque) | painel com busca |
 | Super (segurar) | legendas |
 | Super+N | painel |
+| Super+D | painel de dev |
+| Super+Shift+D | maximizar janela |
 | Ctrl+Alt+Del | menu de energia |
 | Super+V / Super+. | clipboard / emoji |
 | Super+Shift+S | recorte |
@@ -38,7 +51,13 @@ Aberto pelo mouse, o painel fecha quando o mouse sai. Aberto pelo Super, ou fixa
 | Ctrl+Super+R | reiniciar o shell |
 | Ctrl+Super+P | voltar ao illogical-impulse |
 
-Os atalhos usam os mesmos nomes globais do illogical-impulse, então os binds do Hyprland não mudam.
+Os atalhos usam os mesmos nomes globais do illogical-impulse, então os binds do Hyprland não mudam. A exceção é o Super+D, que no illogical-impulse maximiza a janela; em `~/.config/hypr/custom/keybinds.lua`:
+
+```lua
+hl.unbind("SUPER + D")
+hl.bind("SUPER + D", hl.dsp.global("quickshell:devPanelToggle"))
+hl.bind("SUPER + SHIFT + D", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+```
 
 ## Tema
 
@@ -91,7 +110,8 @@ Por isso as mensagens podem levar até ~45 s para aparecer. Daqui só dá para e
   - `hyprshot` (recorte);
   - ImageMagick (wallpapers);
   - `qt6-multimedia` e `qt6-imageformats` (áudios e figurinhas);
-  - `docker` e `go`, se for usar as abas Docker e WhatsApp.
+  - `docker`, `github-cli` e `code`, para o painel de dev;
+  - `go`, para o WhatsApp.
 
 ## Instalação
 

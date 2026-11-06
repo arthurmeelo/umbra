@@ -14,6 +14,9 @@ Singleton {
     property bool nightLight: false
     property string panelScreen: ""
     property bool panelPinned: false
+    property string devScreen: ""
+    property bool devPinned: false
+    property string devTab: "docker"
     property bool superHeld: false
     property bool hudShown: false
     property bool hudSeen: false
@@ -21,6 +24,7 @@ Singleton {
     readonly property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
 
     function openPanel(screenName, pinned) {
+        closeDev();
         panelPinned = pinned;
         panelScreen = screenName;
     }
@@ -33,6 +37,22 @@ Singleton {
             closePanel();
         else
             openPanel(focusedScreen?.name ?? "", true);
+    }
+
+    function openDev(screenName, pinned) {
+        closePanel();
+        devPinned = pinned;
+        devScreen = screenName;
+    }
+    function closeDev() {
+        devScreen = "";
+        devPinned = false;
+    }
+    function toggleDev() {
+        if (devScreen === focusedScreen?.name && devPinned)
+            closeDev();
+        else
+            openDev(focusedScreen?.name ?? "", true);
     }
 
     function toggleSearch() {
