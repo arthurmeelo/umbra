@@ -74,7 +74,7 @@ O shell inicia o bridge sozinho. Na primeira vez, leia o QR code na aba. A sess�
 ## Instalação
 
 ```sh
-git clone <repo> ~/.config/quickshell/umbra
+git clone https://github.com/arthurmeelo/umbra.git ~/.config/quickshell/umbra
 ~/.config/quickshell/umbra/assets/gen-wallpapers.sh
 ```
 
