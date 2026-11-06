@@ -18,6 +18,7 @@ Encoste o mouse no topo, aperte Super+N ou toque em Super para abrir.
 - **Abas:**
   - **Notificações** e **Tarefas**.
   - **WhatsApp:** conversas, arquivadas, fotos, vídeos, áudios, figurinhas (receber e enviar), foto de perfil, histórico e notificação com resposta rápida.
+  - **Instagram:** Direct com conversas, fotos, vídeos, publicações compartilhadas, áudios, resposta e notificação.
   - **Docker:** containers por projeto, com iniciar/parar, reiniciar, logs e shell.
 - **Aparência:** cor do tema e transparência das janelas.
 
@@ -59,6 +60,16 @@ cd bridge/wa && go build -o umbra-wa .
 
 O shell inicia o bridge sozinho. Na primeira vez, leia o QR code na aba. A sessão e as mensagens ficam só no seu PC, em `~/.local/state/umbra/wa/`, e a mídia em `~/.cache/umbra/wa/`.
 
+## Instagram
+
+A aba usa `bridge/ig`, também **não oficial** (instagrapi). O risco é maior que no WhatsApp: o Instagram costuma pedir verificação no começo e pode bloquear ações por um tempo.
+
+```sh
+cd bridge/ig && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+Para diminuir o risco, o bridge busca mensagens a cada 45 s (30 s com uma conversa aberta), guarda a sessão em vez de logar de novo, nunca salva a senha e para por 15 minutos se o Instagram pedir. Use a internet de sempre, sem VPN, e só leia e responda. A sessão fica em `~/.local/state/umbra/ig/`.
+
 ## Requisitos
 
 - **Base:** Hyprland com config em Lua, Quickshell 0.3 e illogical-impulse (atalhos e alguns scripts).
@@ -69,7 +80,7 @@ O shell inicia o bridge sozinho. Na primeira vez, leia o QR code na aba. A sess�
   - `fuzzel` e `cliphist` (clipboard e emoji);
   - `hyprshot` (recorte);
   - ImageMagick (wallpapers);
-  - `docker` e `go`, se for usar as abas Docker e WhatsApp.
+  - `docker`, `go` e `python3-venv`, se for usar as abas Docker, WhatsApp e Instagram.
 
 ## Instalação
 

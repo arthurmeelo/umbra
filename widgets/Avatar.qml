@@ -10,6 +10,7 @@ Rectangle {
     property string name
     property bool group: false
     property bool highlight: false
+    property string source: jid ? WhatsApp.avatar(jid) : ""
 
     width: 32
     height: 32
@@ -35,7 +36,7 @@ Rectangle {
         id: pic
         anchors.fill: parent
         visible: false
-        source: root.jid ? WhatsApp.avatar(root.jid) : ""
+        source: root.source
         sourceSize: Qt.size(root.width * 2, root.height * 2)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true

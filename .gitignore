@@ -10,3 +10,5 @@ graphify-out/
 .continue/
 
 bridge/wa/umbra-wa
+bridge/ig/.venv/
+__pycache__/

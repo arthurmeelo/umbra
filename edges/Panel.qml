@@ -248,11 +248,13 @@ PanelWindow {
 
                         Layout.alignment: Qt.AlignTop
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.minimumWidth: 0
                         spacing: 8
 
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 18
+                            spacing: 14
 
                             Repeater {
                                 model: [
@@ -272,6 +274,11 @@ PanelWindow {
                                         count: WhatsApp.unread
                                     },
                                     {
+                                        id: "instagram",
+                                        label: "Instagram",
+                                        count: Instagram.unread
+                                    },
+                                    {
                                         id: "docker",
                                         label: "Docker",
                                         count: Docker.running
@@ -287,7 +294,7 @@ PanelWindow {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
                                         Ui.panelTab = modelData.id;
-                                        if (modelData.id === "whatsapp")
+                                        if (modelData.id === "whatsapp" || modelData.id === "instagram")
                                             Ui.panelPinned = true;
                                     }
                                     Label {
@@ -374,6 +381,12 @@ PanelWindow {
 
                         WhatsAppView {
                             visible: Ui.panelTab === "whatsapp"
+                            Layout.fillWidth: true
+                            Layout.topMargin: 6
+                        }
+
+                        InstagramView {
+                            visible: Ui.panelTab === "instagram"
                             Layout.fillWidth: true
                             Layout.topMargin: 6
                         }
