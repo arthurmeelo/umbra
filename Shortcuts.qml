@@ -41,7 +41,7 @@ Scope {
                 return;
             Ui.superHeld = false;
             if (root.superClean && !Ui.hudSeen)
-                Ui.run("pkill -x fuzzel || fuzzel");
+                Ui.launcherOpen = !Ui.launcherOpen;
             root.superClean = false;
         }
     }

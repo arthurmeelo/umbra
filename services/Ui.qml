@@ -8,6 +8,7 @@ Singleton {
     id: root
 
     property bool powerMenuOpen: false
+    property bool launcherOpen: false
     property bool dnd: false
     property bool nightLight: false
     property string panelScreen: ""

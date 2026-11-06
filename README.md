@@ -14,7 +14,8 @@ Não há barra. A tela é tratada como um objeto físico, com cantos arredondado
 | Base | Progresso da mídia tocando. |
 
 - **Notificação:** um cometa sai do centro do topo e corre até os cantos, e o cartão cai logo depois.
-- **Segurar Super:** as luzes ganham legendas (números dos workspaces, hora, rede, %, música). Um toque rápido em Super continua abrindo o launcher.
+- **Segurar Super:** as luzes ganham legendas (números dos workspaces, hora, rede, %, música). Um toque rápido em Super abre o launcher.
+- **Launcher (toque em Super):** uma busca só para apps (os mais usados aparecem primeiro), contas e conversões (`12*3+4`, `10 usd em brl`, via qalc; Enter copia), ações do sistema (bloquear, desligar, Wi-Fi, Bluetooth, não perturbe, transparência, energia, wallpaper, captura), janelas abertas, arquivos da home e pesquisa na web. `tema azul` ou `tema #ff8800` troca a cor. Setas, Tab ou Ctrl+J/K navegam; Enter abre.
 - **Mouse empurrado contra o topo (ou Super+N):** a linha se estica e se desdobra no painel completo (relógio, mídia, tray, Wi-Fi, Bluetooth, Não perturbe, luz noturna, volume, microfone, brilho, saída de áudio e notificações). Aberto pelo mouse, ele se recolhe quando o mouse sai; um clique dentro o fixa.
 - **Energia (Ctrl+Alt+Del):** palavras grandes com o filete deslizando até a opção (setas, Enter, Esc ou B/S/E/R/D).
 - **Lock:** o mesmo filete aceso no topo da tela.
@@ -36,7 +37,7 @@ Super (toque) → launcher · Super (segurar) → legendas · Super+N → painel
 
 ## Tema
 
-No painel, a seção **Aparência** tem oito cores prontas, um conta-gotas para digitar qualquer `#rrggbb` e o interruptor **Janelas transparentes**, com um controle de transparência (0–50%). A escolha fica em `~/.local/state/umbra/theme.json`, e `scripts/theme.py` gera a partir dela as cores de Hyprland (`custom/umbra-theme.lua`), Kitty, fuzzel, hyprlock, GTK 3/4 e KDE, recarregando cada um. Pelo terminal: `python3 scripts/theme.py --accent '#7fa7d9' --blur off`.
+No painel, a seção **Aparência** tem oito cores prontas, um conta-gotas que abre um seletor de cor (arraste para escolher) e um campo para digitar qualquer `#rrggbb` e o interruptor **Janelas transparentes**, com um controle de transparência (0–50%). A escolha fica em `~/.local/state/umbra/theme.json`, e `scripts/theme.py` gera a partir dela as cores de Hyprland (`custom/umbra-theme.lua`), Kitty, fuzzel, hyprlock, GTK 3/4 e KDE, recarregando cada um. Pelo terminal: `python3 scripts/theme.py --accent '#7fa7d9' --blur off`.
 
 O shell e os wallpapers Umbra seguem a cor na hora: o wallpaper é recolorido na GPU, sem regenerar a imagem. Ligado, as janelas ficam translúcidas com blur (o Kitty deixa só o fundo transparente, então o texto continua nítido; tela cheia e players de vídeo ficam opacos). Desligado, tudo fica opaco e sem blur; o blur dos elementos do shell continua.
 
