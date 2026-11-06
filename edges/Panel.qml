@@ -42,7 +42,7 @@ PanelWindow {
     }
     WlrLayershell.namespace: "umbra-panel"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: open && Ui.panelPinned ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: open && Ui.panelPinned ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     onOpenChanged: if (open)
         Notifs.markRead()
@@ -65,16 +65,27 @@ PanelWindow {
         onCleared: Ui.closePanel()
     }
 
+    readonly property bool typing: (sheet.Window.activeFocusItem?.text ?? "").length > 0
     Timer {
         id: leave
-        interval: 450
-        onTriggered: if (!Ui.panelPinned && !hover.hovered)
-            Ui.closePanel()
+        interval: Ui.panelPinned ? 3500 : 600
+        onTriggered: {
+            if (hover.hovered || !root.open)
+                return;
+            if (root.typing)
+                return restart();
+            Ui.closePanel();
+        }
     }
     Connections {
         target: Ui
+        function onSearchRequested() {
+            if (root.open)
+                search.focusInput();
+        }
         function onPanelScreenChanged() {
-            if (root.open && !Ui.panelPinned)
+            leave.stop();
+            if (root.open && Ui.panelPinned)
                 leave.restart();
         }
     }
@@ -94,8 +105,7 @@ PanelWindow {
 
         HoverHandler {
             id: hover
-            onHoveredChanged: if (!hovered)
-                leave.restart()
+            onHoveredChanged: hovered ? leave.stop() : leave.restart()
         }
         TapHandler {
             onTapped: Ui.panelPinned = true
@@ -140,7 +150,13 @@ PanelWindow {
                 width: parent.width
                 spacing: 20
 
+                Launcher {
+                    id: search
+                    Layout.fillWidth: true
+                }
+
                 RowLayout {
+                    visible: !search.active
                     Layout.fillWidth: true
                     spacing: 18
 
@@ -214,6 +230,7 @@ PanelWindow {
                 }
 
                 GridLayout {
+                    visible: !search.active
                     Layout.fillWidth: true
                     columns: root.wide ? 2 : 1
                     columnSpacing: 28

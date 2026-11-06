@@ -18,6 +18,5 @@ ShellRoot {
 
     NotificationPopups {}
     PowerMenu {}
-    Launcher {}
     Shortcuts {}
 }

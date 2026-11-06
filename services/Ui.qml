@@ -8,7 +8,7 @@ Singleton {
     id: root
 
     property bool powerMenuOpen: false
-    property bool launcherOpen: false
+    signal searchRequested
     property string panelTab: "notifs"
     property bool dnd: false
     property bool nightLight: false
@@ -21,8 +21,8 @@ Singleton {
     readonly property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
 
     function openPanel(screenName, pinned) {
-        panelScreen = screenName;
         panelPinned = pinned;
+        panelScreen = screenName;
     }
     function closePanel() {
         panelScreen = "";
@@ -33,6 +33,13 @@ Singleton {
             closePanel();
         else
             openPanel(focusedScreen?.name ?? "", true);
+    }
+
+    function toggleSearch() {
+        if (panelScreen === focusedScreen?.name)
+            return closePanel();
+        openPanel(focusedScreen?.name ?? "", true);
+        searchRequested();
     }
 
     function run(cmd) {

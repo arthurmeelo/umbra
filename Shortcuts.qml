@@ -41,7 +41,7 @@ Scope {
                 return;
             Ui.superHeld = false;
             if (root.superClean && !Ui.hudSeen)
-                Ui.launcherOpen = !Ui.launcherOpen;
+                Ui.toggleSearch();
             root.superClean = false;
         }
     }

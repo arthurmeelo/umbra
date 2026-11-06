@@ -1,17 +1,24 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
-import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.UPower
 import qs.config
 import qs.services
 import qs.widgets
-import qs.edges
 
-PanelWindow {
+ColumnLayout {
     id: root
+
+    readonly property bool active: query !== ""
+    function focusInput() {
+        input.text = "";
+        current = 0;
+        usageFile.reload();
+        input.forceActiveFocus();
+    }
 
     readonly property string query: input.text.trim()
     readonly property string q: query.toLowerCase()
@@ -187,7 +194,7 @@ PanelWindow {
 
     readonly property var results: {
         if (!q)
-            return apps.filter(e => usage[e.id]).sort((a, b) => usage[b.id] - usage[a.id]).slice(0, 8).map(appItem);
+            return [];
 
         const out = [];
         if (calcResult)
@@ -272,7 +279,7 @@ PanelWindow {
         const item = results[i];
         if (!item)
             return;
-        Ui.launcherOpen = false;
+        Ui.closePanel();
         item.run();
     }
 
@@ -332,89 +339,31 @@ PanelWindow {
         }
     }
 
-    screen: Ui.focusedScreen
-    visible: Ui.launcherOpen || card.opacity > 0
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
-    exclusionMode: ExclusionMode.Ignore
-    color: "transparent"
-    WlrLayershell.namespace: "umbra-launcher"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: Ui.launcherOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-
-    Connections {
-        target: Ui
-        function onLauncherOpenChanged() {
-            if (Ui.launcherOpen) {
-                input.text = "";
-                root.current = 0;
-                usageFile.reload();
-                input.forceActiveFocus();
-            }
-        }
-    }
-
-    MouseArea {
-        anchors.fill: parent
-        onClicked: Ui.launcherOpen = false
-    }
+    spacing: 8
 
     Rectangle {
-        id: card
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Theme.frameRadius + 18 + (Ui.launcherOpen ? 0 : -12)
-        width: Math.min(parent.width - 32, 640)
-        height: 64 + (list.count ? Math.min(list.contentHeight, 8 * 48) + 14 : 0)
-        radius: 20
-        color: Theme.alpha(Theme.mantle, 0.96)
+        Layout.fillWidth: true
+        implicitHeight: 44
+        radius: 22
+        color: Theme.alpha(Theme.text, input.activeFocus ? 0.06 : 0.035)
         border.width: 1
-        border.color: Theme.alpha(Theme.text, 0.06)
-        opacity: Ui.launcherOpen ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Theme.fast
-            }
-        }
-        Behavior on y {
-            NumberAnimation {
-                duration: Theme.normal
-                easing.type: Easing.OutExpo
-            }
-        }
-        Behavior on height {
-            NumberAnimation {
-                duration: Theme.fast
-                easing.type: Easing.OutCubic
-            }
-        }
+        border.color: input.activeFocus ? Theme.alpha(Theme.accent, 0.5) : "transparent"
 
         MouseArea {
             anchors.fill: parent
-        }
-
-        Light {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: -1
-            width: Ui.launcherOpen ? parent.width - 2 * parent.radius : 60
-            height: 10
-            Behavior on width {
-                NumberAnimation {
-                    duration: Theme.slow
-                    easing.type: Easing.OutExpo
-                }
+            cursorShape: Qt.IBeamCursor
+            onClicked: {
+                Ui.panelPinned = true;
+                input.forceActiveFocus();
             }
         }
 
         Icon {
             id: searchIcon
-            x: 22
-            y: 32 - height / 2
+            x: 16
+            anchors.verticalCenter: parent.verticalCenter
             text: "search"
-            size: 20
+            size: 19
             color: Theme.accent
         }
 
@@ -424,28 +373,33 @@ PanelWindow {
                 left: searchIcon.right
                 leftMargin: 14
                 right: parent.right
-                rightMargin: 22
+                rightMargin: 18
+                verticalCenter: parent.verticalCenter
             }
-            y: 32 - height / 2
             color: Theme.text
             selectionColor: Theme.alpha(Theme.accent, 0.4)
             font.family: Theme.font
-            font.pixelSize: 17
+            font.pixelSize: 15
             clip: true
 
             Label {
                 visible: !input.text
                 text: "Apps, contas, ações, janelas, arquivos…"
                 color: Theme.muted
-                font.pixelSize: 17
+                font.pixelSize: 15
                 font.weight: Font.Normal
             }
 
             Keys.onPressed: e => {
                 const n = list.count;
                 const ctrl = e.modifiers & Qt.ControlModifier;
-                if (e.key === Qt.Key_Escape)
-                    Ui.launcherOpen = false;
+                if (e.key === Qt.Key_Escape) {
+                    if (input.text)
+                        input.text = "";
+                    else
+                        Ui.closePanel();
+                } else if (!input.text)
+                    return;
                 else if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab || ctrl && (e.key === Qt.Key_J || e.key === Qt.Key_N))
                     root.current = (root.current + 1) % Math.max(n, 1);
                 else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab || ctrl && (e.key === Qt.Key_K || e.key === Qt.Key_P))
@@ -458,16 +412,13 @@ PanelWindow {
             }
         }
 
+    }
+
         ListView {
             id: list
-            anchors {
-                top: parent.top
-                topMargin: 64
-                left: parent.left
-                right: parent.right
-                bottom: parent.bottom
-                margins: 8
-            }
+            visible: root.active
+            Layout.fillWidth: true
+            Layout.preferredHeight: visible ? Math.min(contentHeight, 9 * 48) : 0
             clip: true
             model: root.results
             currentIndex: root.current
@@ -560,5 +511,4 @@ PanelWindow {
                 }
             }
         }
-    }
 }
