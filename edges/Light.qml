@@ -8,11 +8,14 @@ Item {
     property real strength: 1
     property int edge: Qt.TopEdge
     property int core: 2
+    property real bloom: 1
+    property bool contained: false
+    readonly property real inset: contained ? 18 * bloom : 0
     readonly property bool vertical: edge === Qt.LeftEdge || edge === Qt.RightEdge
-    readonly property real coreX: edge === Qt.RightEdge ? width - core : 0
-    readonly property real coreY: edge === Qt.BottomEdge ? height - core : 0
-    readonly property real coreW: vertical ? core : width
-    readonly property real coreH: vertical ? height : core
+    readonly property real coreX: edge === Qt.RightEdge ? width - core : vertical ? 0 : inset
+    readonly property real coreY: edge === Qt.BottomEdge ? height - core : vertical ? inset : 0
+    readonly property real coreW: vertical ? core : Math.max(0, width - 2 * inset)
+    readonly property real coreH: vertical ? Math.max(0, height - 2 * inset) : core
 
     opacity: strength
     Behavior on opacity {
@@ -53,11 +56,12 @@ Item {
         ]
         Rectangle {
             required property var modelData
-            x: root.coreX - modelData.spread
-            y: root.coreY - modelData.spread
-            width: root.coreW + 2 * modelData.spread
-            height: root.coreH + 2 * modelData.spread
-            radius: modelData.spread + root.core / 2
+            readonly property real spread: modelData.spread * root.bloom
+            x: root.coreX - spread
+            y: root.coreY - spread
+            width: root.coreW + 2 * spread
+            height: root.coreH + 2 * spread
+            radius: spread + root.core / 2
             color: Theme.alpha(root.color, modelData.alpha)
         }
     }

@@ -66,6 +66,9 @@ PanelWindow {
     }
 
     readonly property bool typing: (sheet.Window.activeFocusItem?.text ?? "").length > 0
+    readonly property Item focusedItem: sheet.Window.activeFocusItem
+    onFocusedItemChanged: if (open && focusedItem?.cursorPosition !== undefined)
+        Ui.panelPinned = true
     Timer {
         id: leave
         interval: Ui.panelPinned ? 3500 : 600
@@ -320,6 +323,8 @@ PanelWindow {
                                         anchors.top: parent.bottom
                                         width: parent.width
                                         height: 8
+                                        bloom: 0.55
+                                        contained: true
                                         strength: tab.selected ? 1 : 0
                                     }
                                 }
