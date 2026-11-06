@@ -187,7 +187,8 @@ Singleton {
                         read: true
                     });
             }
-            if (!m.fromMe && !ev.muted && !here && !Ui.dnd && Date.now() / 1000 - m.time < 120)
+            const archived = chats.find(c => c.jid === ev.jid)?.archived ?? false;
+            if (!m.fromMe && !ev.muted && !archived && !here && !Ui.dnd && Date.now() / 1000 - m.time < 120)
                 notify(ev);
         } else if (ev.t === "media") {
             media = Object.assign({}, media, {
