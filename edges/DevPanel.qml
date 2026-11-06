@@ -189,7 +189,7 @@ PanelWindow {
         id: strip
         x: 0
         width: Math.min(root.width, (root.modelData.width - Math.min(root.modelData.width - 2 * Theme.frameRadius - 24, 900)) / 2)
-        height: Hyprland.monitorFor(root.modelData)?.activeWorkspace?.hasFullscreen ? 0 : 3
+        height: Ui.fullscreenScreens.includes(root.modelData.name) ? 0 : 3
         enabled: !root.open
         hoverEnabled: true
         onContainsMouseChanged: if (containsMouse)

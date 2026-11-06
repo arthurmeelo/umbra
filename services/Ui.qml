@@ -21,6 +21,7 @@ Singleton {
     property bool hudShown: false
     property bool hudSeen: false
 
+    readonly property var fullscreenScreens: Hyprland.monitors.values.filter(m => m.activeWorkspace?.hasFullscreen && m.activeWorkspace.toplevels.values.some(t => t.lastIpcObject?.fullscreen === 2)).map(m => m.name)
     readonly property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
 
     function openPanel(screenName, pinned) {
@@ -60,6 +61,14 @@ Singleton {
             return closePanel();
         openPanel(focusedScreen?.name ?? "", true);
         searchRequested();
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (["fullscreen", "workspacev2", "focusedmonv2", "closewindow"].includes(event.name))
+                Hyprland.refreshToplevels();
+        }
     }
 
     function run(cmd) {
