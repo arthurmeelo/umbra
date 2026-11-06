@@ -8,7 +8,7 @@ from pathlib import Path
 
 HOME = Path.home()
 STATE = HOME / ".local/state/umbra/theme.json"
-DEFAULT = {"accent": "#d9a066", "blur": True, "opacity": 0.88}
+DEFAULT = {"accent": "#d9a066", "blur": True, "opacity": 0.8}
 
 BASE, MANTLE, SURFACE, RAISED, LINE = "#0e0f11", "#141518", "#1b1d21", "#24272c", "#2e3137"
 TEXT, SUBTEXT, MUTED = "#e8e2d6", "#a39d92", "#6b675f"

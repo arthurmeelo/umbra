@@ -16,7 +16,7 @@ Singleton {
     readonly property color muted: "#6b675f"
     property color accent: "#d9a066"
     property bool blur: true
-    property real windowOpacity: 0.88
+    property real windowOpacity: 0.8
     readonly property color accentInk: 0.2126 * accent.r + 0.7152 * accent.g + 0.0722 * accent.b > 0.45 ? Qt.darker(accent, 8.3) : "#f6ece4"
     readonly property var presets: ["#d9a066", "#e07a5f", "#d58ba6", "#a99bdc", "#7fa7d9", "#6fbfb3", "#a8c46a", "#d4cfc4"]
     readonly property color red: "#d27a6e"
