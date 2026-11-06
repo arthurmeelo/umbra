@@ -325,7 +325,10 @@ ColumnLayout {
                 iconSize: 16
                 icon: "colorize"
                 iconColor: look.custom ? Theme.accent : Theme.subtext
-                onClicked: look.custom = !look.custom
+                onClicked: {
+                    Ui.panelPinned = true;
+                    look.custom = !look.custom;
+                }
             }
         }
 
@@ -361,6 +364,71 @@ ColumnLayout {
             }
         }
 
+        Item {
+            id: picker
+            property real hue: 0
+            property real light: 0.6
+            readonly property color picked: Qt.hsla(hue, 0.62, light, 1)
+
+            visible: look.custom
+            Layout.fillWidth: true
+            implicitHeight: 96
+            onVisibleChanged: if (visible) {
+                hue = Math.max(0, Theme.accent.hslHue);
+                light = Theme.accent.hslLightness;
+            }
+
+            function pick(px, py, apply) {
+                hue = Math.min(Math.max(px / width, 0), 0.999);
+                light = 0.82 - Math.min(Math.max(py / height, 0), 1) * 0.5;
+                hex.text = picked.toString().slice(1);
+                if (apply)
+                    Theme.setTheme(picked.toString(), Theme.blur);
+            }
+
+            Rectangle {
+                id: hues
+                anchors.fill: parent
+                radius: Theme.radiusSm
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Qt.hsla(0, 0.62, 0.6, 1) }
+                    GradientStop { position: 0.17; color: Qt.hsla(0.17, 0.62, 0.6, 1) }
+                    GradientStop { position: 0.33; color: Qt.hsla(0.33, 0.62, 0.6, 1) }
+                    GradientStop { position: 0.5; color: Qt.hsla(0.5, 0.62, 0.6, 1) }
+                    GradientStop { position: 0.67; color: Qt.hsla(0.67, 0.62, 0.6, 1) }
+                    GradientStop { position: 0.83; color: Qt.hsla(0.83, 0.62, 0.6, 1) }
+                    GradientStop { position: 1; color: Qt.hsla(0.999, 0.62, 0.6, 1) }
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.radiusSm
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.45) }
+                    GradientStop { position: 0.45; color: "transparent" }
+                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.7) }
+                }
+            }
+            Rectangle {
+                x: picker.hue * picker.width - width / 2
+                y: (0.82 - picker.light) / 0.5 * picker.height - height / 2
+                width: 16
+                height: 16
+                radius: 8
+                color: picker.picked
+                border.width: 2
+                border.color: Theme.text
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.CrossCursor
+                onPressed: e => picker.pick(e.x, e.y, false)
+                onPositionChanged: e => picker.pick(e.x, e.y, false)
+                onReleased: e => picker.pick(e.x, e.y, true)
+            }
+        }
+
         Rectangle {
             visible: look.custom
             Layout.fillWidth: true
@@ -368,7 +436,7 @@ ColumnLayout {
             radius: Theme.radiusSm
             color: Theme.alpha(Theme.text, 0.045)
             border.width: 1
-            border.color: hex.acceptableInput ? Theme.alpha(Theme.accent, 0.6) : Theme.line
+            border.color: hex.complete ? Theme.alpha(Theme.accent, 0.6) : Theme.line
 
             Rectangle {
                 id: preview
@@ -378,7 +446,7 @@ ColumnLayout {
                 width: 16
                 height: 16
                 radius: 8
-                color: hex.acceptableInput ? "#" + hex.text : Theme.accent
+                color: hex.complete ? "#" + hex.text : Theme.accent
             }
             Label {
                 id: hash
@@ -401,8 +469,9 @@ ColumnLayout {
                 }
                 maximumLength: 6
                 validator: RegularExpressionValidator {
-                    regularExpression: /[0-9a-fA-F]{6}/
+                    regularExpression: /[0-9a-fA-F]{0,6}/
                 }
+                readonly property bool complete: /^[0-9a-fA-F]{6}$/.test(text)
                 color: Theme.text
                 selectionColor: Theme.alpha(Theme.accent, 0.4)
                 font.family: Theme.mono
@@ -412,7 +481,21 @@ ColumnLayout {
                     forceActiveFocus();
                     selectAll();
                 }
-                onAccepted: Theme.setTheme("#" + text, Theme.blur)
+                onAccepted: if (complete)
+                    Theme.setTheme("#" + text, Theme.blur)
+                onTextEdited: if (complete)
+                    applyHex.restart()
+                Timer {
+                    id: applyHex
+                    interval: 600
+                    onTriggered: Theme.setTheme("#" + hex.text, Theme.blur)
+                }
+                TapHandler {
+                    onTapped: {
+                        Ui.panelPinned = true;
+                        hex.forceActiveFocus();
+                    }
+                }
             }
         }
     }
