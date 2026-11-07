@@ -17,10 +17,10 @@ Singleton {
         refresh.restart();
     }
     function logs(c) {
-        Quickshell.execDetached(["kitty", "--title", "logs · " + c.name, "docker", "logs", "-f", "--tail", "200", c.id]);
+        Quickshell.execDetached(["sh", "-c", 'unset $(env | grep -o "^CLAUDE[A-Z_]*"); exec kitty "$@"', "sh", "--title", "logs · " + c.name, "docker", "logs", "-f", "--tail", "200", c.id]);
     }
     function shell(c) {
-        Quickshell.execDetached(["kitty", "--title", c.name, "sh", "-c", `docker exec -it ${c.id} bash 2>/dev/null || docker exec -it ${c.id} sh`]);
+        Quickshell.execDetached(["sh", "-c", 'unset $(env | grep -o "^CLAUDE[A-Z_]*"); exec kitty "$@"', "sh", "--title", c.name, "sh", "-c", `docker exec -it ${c.id} bash 2>/dev/null || docker exec -it ${c.id} sh`]);
     }
 
     Timer {

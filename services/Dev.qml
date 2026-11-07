@@ -31,7 +31,7 @@ Singleton {
         Quickshell.execDetached(["code", path]);
     }
     function terminal(path) {
-        Quickshell.execDetached(["kitty", "--directory", path]);
+        Quickshell.execDetached(["sh", "-c", 'unset $(env | grep -o "^CLAUDE[A-Z_]*"); exec kitty "$@"', "sh", "--directory", path]);
     }
 
     function parseStat(text) {
