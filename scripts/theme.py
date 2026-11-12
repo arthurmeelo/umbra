@@ -246,6 +246,9 @@ def icons(t):
     except OSError:
         shutil.rmtree(out, ignore_errors=True)
     subprocess.run(["/usr/lib/plasma-changeicons", "Umbra"], check=False, capture_output=True)
+    # plasma-changeicons skips the reload when the theme name is unchanged, so tell open apps directly
+    subprocess.run(["dbus-send", "--session", "--type=signal", "/KIconLoader", "org.kde.KIconLoader.iconChanged", "int32:0"],
+                   check=False, capture_output=True)
 
 
 def main():
