@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -211,6 +212,28 @@ def kde(t):
     subprocess.run(["plasma-apply-colorscheme", name], check=False, capture_output=True)
 
 
+def icons(t):
+    src, dst = Path("/usr/share/icons/Papirus"), HOME / ".local/share/icons/Umbra"
+    if not src.is_dir():
+        return
+    a = t["accent"]
+    shades = {"#5294e2": a, "#4877b1": mix(a, "#000000", 0.2), "#1d344f": mix(a, "#000000", 0.7)}
+    shutil.rmtree(dst, ignore_errors=True)
+    for f in src.glob("*/places/*.svg"):
+        real = f.resolve()
+        if re.match(r"(folder|user)-blue[-.]", f.name) or not re.match(r"(folder|user)-blue[-.]", real.name):
+            continue
+        svg = real.read_text()
+        for old, new in shades.items():
+            svg = svg.replace(old, new)
+        write(dst / f.relative_to(src), svg)
+    index = (src / "index.theme").read_text()
+    index = re.sub(r"(?m)^Name=.*", "Name=Umbra", index, count=1)
+    index = re.sub(r"(?m)^Inherits=.*", "Inherits=Papirus,breeze,hicolor", index, count=1)
+    write(dst / "index.theme", index)
+    subprocess.run(["/usr/lib/plasma-changeicons", "Umbra"], check=False, capture_output=True)
+
+
 def main():
     p = argparse.ArgumentParser(description="Apply the Umbra theme from one accent color")
     p.add_argument("--accent")
@@ -235,7 +258,7 @@ def main():
         theme["opacity"] = round(args.opacity, 2)
 
     write(STATE, json.dumps(theme))
-    for apply in (hypr, kitty, fuzzel, hyprlock, gtk, kde):
+    for apply in (hypr, kitty, fuzzel, hyprlock, gtk, kde, icons):
         apply(theme)
     subprocess.run(["hyprctl", "reload"], check=False, capture_output=True)
 

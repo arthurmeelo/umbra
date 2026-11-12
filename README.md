@@ -68,7 +68,7 @@ hl.bind("SUPER + SHIFT + D", hl.dsp.window.fullscreen({ mode = "maximized", acti
 
 ## Tema
 
-Uma cor de destaque pinta tudo: shell, wallpaper, bordas do Hyprland, Kitty, fuzzel, hyprlock, GTK e KDE. Ela pode ser escolhida no painel ou pelo terminal:
+Uma cor de destaque pinta tudo: shell, wallpaper, bordas do Hyprland, Kitty, fuzzel, hyprlock, GTK e KDE (inclusive as pastas do Dolphin, num tema de ícones `Umbra` gerado a partir do Papirus). Ela pode ser escolhida no painel ou pelo terminal:
 
 ```sh
 python3 scripts/theme.py --accent '#7fa7d9' --blur on --opacity 0.8
