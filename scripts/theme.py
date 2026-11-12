@@ -39,7 +39,9 @@ def ink(accent):
 
 def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}")
+    tmp.write_text(text)
+    tmp.replace(path)
 
 
 def hypr(t):
@@ -203,7 +205,7 @@ def kde(t):
     name = "Umbra" + a.lstrip("#")
     schemes = HOME / ".local/share/color-schemes"
     for old in schemes.glob("Umbra*.colors"):
-        old.unlink()
+        old.unlink(missing_ok=True)
     body = (f"[General]\nColorScheme={name}\nName={name}\n\n" + sec("Colors:View", BASE, MANTLE) + sec("Colors:Window", MANTLE, SURFACE)
             + sec("Colors:Button", RAISED, SURFACE) + sec("Colors:Selection", a, mix(a, "#000000", 0.12), k)
             + sec("Colors:Tooltip", SURFACE, RAISED) + sec("Colors:Complementary", MANTLE, SURFACE) + sec("Colors:Header", SURFACE, MANTLE)
@@ -217,8 +219,13 @@ def icons(t):
     if not src.is_dir():
         return
     a = t["accent"]
+    try:
+        if (dst / "accent").read_text() == a:
+            return
+    except OSError:
+        pass
     shades = {"#5294e2": a, "#4877b1": mix(a, "#000000", 0.2), "#1d344f": mix(a, "#000000", 0.7)}
-    shutil.rmtree(dst, ignore_errors=True)
+    out = dst.with_name(f".Umbra-{os.getpid()}")
     for f in src.glob("*/places/*.svg"):
         real = f.resolve()
         if re.match(r"(folder|user)-blue[-.]", f.name) or not re.match(r"(folder|user)-blue[-.]", real.name):
@@ -226,11 +233,18 @@ def icons(t):
         svg = real.read_text()
         for old, new in shades.items():
             svg = svg.replace(old, new)
-        write(dst / f.relative_to(src), svg)
+        write(out / f.relative_to(src), svg)
     index = (src / "index.theme").read_text()
     index = re.sub(r"(?m)^Name=.*", "Name=Umbra", index, count=1)
     index = re.sub(r"(?m)^Inherits=.*", "Inherits=Papirus,breeze,hicolor", index, count=1)
-    write(dst / "index.theme", index)
+    write(out / "index.theme", index)
+    write(out / "accent", a)
+    # parallel runs (the panel fires one per change) must never leave a half-written theme
+    shutil.rmtree(dst, ignore_errors=True)
+    try:
+        out.rename(dst)
+    except OSError:
+        shutil.rmtree(out, ignore_errors=True)
     subprocess.run(["/usr/lib/plasma-changeicons", "Umbra"], check=False, capture_output=True)
 
 
